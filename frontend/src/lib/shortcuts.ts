@@ -9,6 +9,7 @@
  *   "f"            a single key
  *   "mod+k"        ⌘K on macOS, Ctrl+K elsewhere
  *   "shift+left"   modifiers joined with "+"
+ *   "alt+l"        Option+L on macOS (see `keyFromCode` for why this is special)
  *   "g d"          a sequence: press g, then d
  */
 
@@ -69,11 +70,25 @@ function publish() {
   listeners.forEach((listener) => listener())
 }
 
+/**
+ * The key's name from its physical position ("KeyL" -> "l", "Comma" -> ",").
+ *
+ * Needed for Option combinations on macOS: Option+L types "¬", so `event.key`
+ * no longer says which key was pressed, but `event.code` still does.
+ */
+function keyFromCode(code: string): string | null {
+  if (code.startsWith('Key')) return code.slice(3).toLowerCase()
+  if (code.startsWith('Digit')) return code.slice(5)
+  if (code === 'Comma') return ','
+  if (code === 'Period') return '.'
+  return null
+}
+
 /** Describe a key press in the same syntax shortcuts are declared in. */
 export function comboFromEvent(event: KeyboardEvent): string | null {
   if (['Meta', 'Control', 'Shift', 'Alt'].includes(event.key)) return null
   const lower = event.key.toLowerCase()
-  const key = KEY_ALIASES[lower] ?? lower
+  const key = (event.altKey ? keyFromCode(event.code) : null) ?? KEY_ALIASES[lower] ?? lower
   const parts: string[] = []
   if (event.metaKey || event.ctrlKey) parts.push('mod')
   if (event.altKey) parts.push('alt')

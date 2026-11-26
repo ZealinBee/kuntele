@@ -1,0 +1,120 @@
+"""Dictation: check an answer, and discard an attempt when the transcript was wrong."""
+
+from collections import Counter
+from datetime import datetime
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlmodel import Session, col, delete
+
+from app.api.sentences import get_sentence_or_404
+from app.deps import CurrentUser, SessionDep
+from app.finnish.dictation import ERROR
+from app.models import AttemptError, DictationAttempt, User
+from app.models.enums import AttemptContext
+from app.services.dictation import passing_threshold, record_attempt
+
+router = APIRouter(prefix="/dictation", tags=["dictation"])
+
+
+class Hints(BaseModel):
+    """Which rungs of the hint ladder were used."""
+
+    word_count: bool = False
+    first_letters: bool = False
+    revealed_words: int = Field(default=0, ge=0)
+
+
+class CheckRequest(BaseModel):
+    sentence_id: int
+    answer: str = Field(max_length=2000)
+    context: AttemptContext = AttemptContext.PRACTICE
+    session_id: int | None = None
+    hints: Hints = Hints()
+    replay_count: int = Field(default=0, ge=0)
+    playback_speed: float = Field(default=1.0, gt=0, le=3)
+    # Seconds from first hearing the sentence to submitting the answer.
+    duration_s: float | None = Field(default=None, ge=0)
+
+
+class AttemptRead(BaseModel):
+    id: int
+    sentence_id: int | None
+    accuracy: float
+    # True when the accuracy reaches the review threshold from Settings.
+    passed: bool
+    threshold: float
+    reference_text: str
+    answer_text: str
+    # The aligned word-by-word verdicts (see app/finnish/dictation.py).
+    words: list[dict[str, Any]]
+    # How many words fell into each error category.
+    error_counts: dict[str, int]
+    hints: dict[str, Any]
+    counted: bool
+    created_at: datetime
+
+
+def attempt_to_read(session: Session, attempt: DictationAttempt) -> AttemptRead:
+    threshold = passing_threshold(session, attempt.user_id)
+    counts = Counter(
+        category
+        for word in attempt.diff
+        if word["kind"] == ERROR
+        for category in word["categories"]
+    )
+    return AttemptRead(
+        id=attempt.id,
+        sentence_id=attempt.sentence_id,
+        accuracy=attempt.accuracy,
+        passed=attempt.accuracy >= threshold,
+        threshold=threshold,
+        reference_text=attempt.reference_text,
+        answer_text=attempt.answer_text,
+        words=attempt.diff,
+        error_counts=dict(counts),
+        hints=attempt.hints,
+        counted=attempt.counted,
+        created_at=attempt.created_at,
+    )
+
+
+def get_attempt_or_404(session: Session, user: User, attempt_id: int) -> DictationAttempt:
+    attempt = session.get(DictationAttempt, attempt_id)
+    if attempt is None or attempt.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Attempt not found")
+    return attempt
+
+
+@router.post("/check", response_model=AttemptRead, status_code=status.HTTP_201_CREATED)
+def check_answer(request: CheckRequest, user: CurrentUser, session: SessionDep) -> AttemptRead:
+    sentence, _clip = get_sentence_or_404(session, user, request.sentence_id)
+    attempt, _result = record_attempt(
+        session,
+        sentence,
+        request.answer,
+        context=request.context,
+        cycle_session_id=request.session_id,
+        hints=request.hints.model_dump(),
+        replay_count=request.replay_count,
+        playback_speed=request.playback_speed,
+        duration_s=request.duration_s,
+    )
+    return attempt_to_read(session, attempt)
+
+
+@router.post("/attempts/{attempt_id}/discard", response_model=AttemptRead)
+def discard_attempt(attempt_id: int, user: CurrentUser, session: SessionDep) -> AttemptRead:
+    """Mark an attempt as not counting, because the transcript itself was wrong.
+
+    The attempt is kept for the record, but its errors are removed so they do
+    not show up in statistics or schedule a review.
+    """
+    attempt = get_attempt_or_404(session, user, attempt_id)
+    attempt.counted = False
+    session.add(attempt)
+    session.exec(delete(AttemptError).where(col(AttemptError.attempt_id) == attempt.id))
+    session.commit()
+    session.refresh(attempt)
+    return attempt_to_read(session, attempt)

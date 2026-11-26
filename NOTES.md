@@ -161,3 +161,53 @@ A running log of choices made while building, and why. Newest milestone last.
   installs a stray `cn` package (it does not resolve the `@/lib/utils` alias
   with TypeScript 7). After adding a component, change the import to
   `@/lib/utils` and run `npm uninstall cn`.
+
+## Milestone 4: dictation and the Finnish-aware diff
+
+The diff lives in `backend/app/finnish/` as pure functions (no database, no
+network), with about 200 test cases.
+
+- **Pipeline:** normalize (`normalize.py`) → align words (`align.py`) →
+  classify each pair (`dictation.py`).
+- **Alignment is Needleman-Wunsch with a similarity-based cost.** Pairing two
+  words costs less the more alike they are, so "kauppaan" lines up with
+  "kaupassa" rather than being reported as one missing and one extra word.
+- **Every word gets one of three verdicts:** correct, equivalent (different
+  letters, but not a listening error) or error with categories.
+- **Equivalent means one of three things:** a spoken/written variant
+  (mä/minä), a number written the other way (26 / kaksikymmentäkuusi /
+  kahdeskymmeneskuudes), or a compound written apart (koulu matka). These
+  count as right in the score.
+- **Puhekieli equivalence** (`puhekieli.py`) is a seed table of about 170
+  pairs plus a handful of regular sound patterns (miks/miksi, onks/onko,
+  sanonu/sanonut, punanen/punainen, vaikee/vaikea, talos/talossa,
+  kouluu/kouluun). Two words are equivalent when they can stand for the same
+  written form. The participle rule is deliberately narrow so a missed plural
+  (koulu/koulut) is still an error. Phrases of unequal length (niinku / niin
+  kuin, emmä / en minä) are listed separately.
+- **Spelling categories are found by "folding":** if two words become equal
+  once doubled vowels are collapsed, it is a vowel-length error; likewise
+  doubled consonants and ä/ö. A word can have more than one (tapaan/tappan).
+- **Wrong ending without Voikko is a guess:** the words must share their
+  first four letters (after collapsing doubles, since stems change that way).
+  Stem changes like katu/kadun are missed until Voikko supplies real lemmas
+  (milestone 5); `classify_pair` already accepts a lemmatizer.
+- **Number error** means both sides are numbers with different values, or one
+  side is digits and the other is not a number.
+- **Accuracy = right words / (transcript words + extra words).** Equivalent
+  words count as right. No partial credit for near misses.
+- **Hints are recorded but do not lower the score.** They will lower the
+  review rating instead (milestone 7).
+- **"The transcript is wrong"** marks the attempt as not counted, deletes its
+  error rows so they stay out of statistics, and opens the sentence for
+  correction on the spot.
+- **Each error category has its own colour and its own mark** (underline
+  style, strike-through, box or fill), defined once in `index.css`, so they
+  can be told apart without colour.
+- **No waveform in dictation:** its shape would give away the number of
+  words. A plain progress bar shows the position in the sentence.
+- **Shortcuts while typing use modifiers** (plain keys go into the answer).
+  Option combinations are matched by physical key (`event.code`), because on
+  macOS Option+L types "¬" rather than "l".
+- **Speed keys changed from `[` `]` to `,` `.`** because brackets need a
+  modifier on Finnish keyboards.

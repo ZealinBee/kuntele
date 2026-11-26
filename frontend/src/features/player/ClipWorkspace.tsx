@@ -1,5 +1,6 @@
-import { Check, Pencil } from 'lucide-react'
+import { Check, Keyboard, Pencil } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
 import { Kbd } from '@/components/Kbd'
@@ -28,6 +29,7 @@ const RESTART_THRESHOLD = 1
  */
 export function ClipWorkspace({ clip }: { clip: ClipDetail }) {
   const player = usePlayer()
+  const navigate = useNavigate()
   const settings = useSettings()
   const updateSentence = useUpdateSentence(clip.id)
   const looping = usePlayerState((state) => state.range?.loop ?? false)
@@ -94,8 +96,9 @@ export function ClipWorkspace({ clip }: { clip: ClipDetail }) {
   useShortcut('space', () => player.toggle(), { description: 'Play or pause', group: GROUP })
   useShortcut('left', () => player.skip(-2), { description: 'Back 2 seconds', group: GROUP })
   useShortcut('right', () => player.skip(2), { description: 'Forward 2 seconds', group: GROUP })
-  useShortcut('[', () => changeSpeed(-1), { description: 'Slower', group: GROUP })
-  useShortcut(']', () => changeSpeed(1), { description: 'Faster', group: GROUP })
+  // Comma and full stop are plain keys on both Finnish and US keyboards.
+  useShortcut(',', () => changeSpeed(-1), { description: 'Slower', group: GROUP })
+  useShortcut('.', () => changeSpeed(1), { description: 'Faster', group: GROUP })
   useShortcut('e', toggleEditing, {
     description: editing ? 'Finish editing the transcript' : 'Edit the transcript',
     group: GROUP,
@@ -113,6 +116,11 @@ export function ClipWorkspace({ clip }: { clip: ClipDetail }) {
     enabled: !editing,
   })
   useShortcut('l', toggleLoop, { description: 'Repeat the sentence', group: GROUP })
+  useShortcut('d', () => void navigate(`/library/${clip.id}/dictate`), {
+    description: 'Dictate this clip',
+    group: GROUP,
+    enabled: !editing,
+  })
 
   return (
     <div>
@@ -154,13 +162,24 @@ export function ClipWorkspace({ clip }: { clip: ClipDetail }) {
             </p>
           )}
         </div>
-        <Button variant={editing ? 'default' : 'outline'} size="sm" onClick={toggleEditing}>
+        <div className="flex items-center gap-2">
+          {!editing && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/library/${clip.id}/dictate`}>
+                <Keyboard />
+                Dictate
+                <Kbd>D</Kbd>
+              </Link>
+            </Button>
+          )}
+          <Button variant={editing ? 'default' : 'outline'} size="sm" onClick={toggleEditing}>
           {editing ? <Check /> : <Pencil />}
           {editing ? 'Done' : 'Edit transcript'}
           <Kbd className={editing ? 'border-primary-foreground/25 text-primary-foreground/80 bg-transparent' : undefined}>
             E
           </Kbd>
-        </Button>
+          </Button>
+        </div>
       </div>
 
       {editing ? (

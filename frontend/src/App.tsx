@@ -10,6 +10,7 @@ import { ThemeProvider } from '@/lib/theme'
 import { NotFoundPage } from '@/routes/NotFoundPage'
 import { ClipPage } from '@/routes/ClipPage'
 import { DashboardPage } from '@/routes/DashboardPage'
+import { DictationPage } from '@/routes/DictationPage'
 import { ErrorPage } from '@/routes/ErrorPage'
 import { LibraryPage } from '@/routes/LibraryPage'
 import { ListeningLogPage, ReviewPage, VocabularyPage } from '@/routes/PlaceholderPages'
@@ -35,6 +36,7 @@ const router = createBrowserRouter([
       { path: '/', element: <DashboardPage /> },
       { path: '/library', element: <LibraryPage /> },
       { path: '/library/:clipId', element: <ClipPage /> },
+      { path: '/library/:clipId/dictate', element: <DictationPage /> },
       { path: '/review', element: <ReviewPage /> },
       { path: '/listening', element: <ListeningLogPage /> },
       { path: '/vocabulary', element: <VocabularyPage /> },

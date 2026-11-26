@@ -13,7 +13,7 @@ Built milestone by milestone. Done so far:
 - [x] 1. Scaffolding, database models and migrations, design tokens, theme, app shell
 - [x] 2. Import pipeline, transcription, library
 - [x] 3. Player with waveform, transcript editor
-- [ ] 4. Dictation mode with Finnish-aware diff
+- [x] 4. Dictation mode with Finnish-aware diff
 - [ ] 5. Claude explanations, Voikko lemmas, vocabulary
 - [ ] 6. The 5-step listening cycle
 - [ ] 7. Spaced-repetition review
@@ -131,8 +131,13 @@ scripts/dev.sh  Runs backend and frontend together
 - In the library: `n` imports a clip, `/` focuses the search box. You can also
   drop a file anywhere on the page.
 - On a clip: `space` plays or pauses, `←` `→` skip 2 seconds, `↑` `↓` move
-  between sentences, `r` replays the sentence, `l` repeats it, `[` `]` change
-  speed, `e` opens the transcript editor.
+  between sentences, `r` replays the sentence, `l` repeats it, `,` `.` change
+  speed, `e` opens the transcript editor, `d` starts dictation.
+- In dictation, while typing: `enter` checks, `shift+enter` replays the
+  sentence, `alt+←` goes back 2 seconds, `alt+l` repeats, `alt+,` `alt+.` change
+  speed, `alt+h` gives the next hint, `alt+↑` `alt+↓` change sentence. On the
+  result: `enter` next, `space` hear it again, `r` try again, `w` the
+  transcript is wrong.
 - In the transcript editor: `↑` `↓` select a sentence, `enter` edits its text,
   `shift+←/→` move its start, `alt+←/→` move its end, `s` splits it, `m` merges
   it with the next.

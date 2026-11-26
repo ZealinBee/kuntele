@@ -47,6 +47,17 @@
   --success: #3d7a55;
   --warning: #9a6b1f;
 
+  /* Dictation error categories. Soft, distinct hues; each is also paired with
+     its own underline style (see .err-* below), so colour is never the only cue. */
+  --err-missing: #3f5f9a; /* slate blue */
+  --err-extra: #7a4e9e; /* violet */
+  --err-ending: #8a5a06; /* ochre */
+  --err-vowel: #1e7a52; /* green */
+  --err-consonant: #5c6b10; /* olive */
+  --err-umlaut: #a4436f; /* rose */
+  --err-number: #7a5230; /* brown */
+  --err-word: #a94a38; /* brick */
+
   --radius: 0.625rem;
   --shadow-color: 30 25% 30%;
 
@@ -85,6 +96,15 @@
   --success: #7cc096;
   --warning: #d9aa5a;
 
+  --err-missing: #93b4ee;
+  --err-extra: #c5a0e4;
+  --err-ending: #e2b660;
+  --err-vowel: #72d2a4;
+  --err-consonant: #bccb6c;
+  --err-umlaut: #f0a0c4;
+  --err-number: #d6aa86;
+  --err-word: #f09480;
+
   --shadow-color: 220 40% 4%;
 
   color-scheme: dark;
@@ -121,6 +141,14 @@
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-err-missing: var(--err-missing);
+  --color-err-extra: var(--err-extra);
+  --color-err-ending: var(--err-ending);
+  --color-err-vowel: var(--err-vowel);
+  --color-err-consonant: var(--err-consonant);
+  --color-err-umlaut: var(--err-umlaut);
+  --color-err-number: var(--err-number);
+  --color-err-word: var(--err-word);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -196,6 +224,51 @@
     letter-spacing: -0.03em;
     line-height: 1;
   }
+}
+
+/* --------------------------------------------------------------------------
+   Dictation diff
+   Each error category sets --err to its colour and has its own mark:
+
+     missing word      dashed box          extra word        struck through
+     wrong ending      solid underline     vowel length      double underline
+     consonant length  dotted underline    ä/ö               wavy underline
+     number            dashed underline    wrong word        filled background
+
+   .err-mark goes on the part of the word that differs.
+   -------------------------------------------------------------------------- */
+
+.err-missing { --err: var(--err-missing); }
+.err-extra { --err: var(--err-extra); }
+.err-ending { --err: var(--err-ending); }
+.err-vowel { --err: var(--err-vowel); }
+.err-consonant { --err: var(--err-consonant); }
+.err-umlaut { --err: var(--err-umlaut); }
+.err-number { --err: var(--err-number); }
+.err-word { --err: var(--err-word); }
+
+.err-mark {
+  color: var(--err);
+  background: color-mix(in srgb, var(--err) 13%, transparent);
+  border-radius: 3px;
+  text-decoration-color: var(--err);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+  text-decoration-skip-ink: none;
+}
+
+.err-ending .err-mark { text-decoration-line: underline; text-decoration-style: solid; }
+.err-vowel .err-mark { text-decoration-line: underline; text-decoration-style: double; text-decoration-thickness: 1.5px; }
+.err-consonant .err-mark { text-decoration-line: underline; text-decoration-style: dotted; text-decoration-thickness: 3px; }
+.err-umlaut .err-mark { text-decoration-line: underline; text-decoration-style: wavy; text-decoration-thickness: 1.5px; }
+.err-number .err-mark { text-decoration-line: underline; text-decoration-style: dashed; }
+.err-extra .err-mark { text-decoration-line: line-through; text-decoration-style: solid; }
+.err-word .err-mark { background: color-mix(in srgb, var(--err) 22%, transparent); padding-inline: 2px; }
+.err-missing .err-mark {
+  background: transparent;
+  outline: 1.5px dashed var(--err);
+  outline-offset: 1px;
+  padding-inline: 3px;
 }
 
 /* --------------------------------------------------------------------------
