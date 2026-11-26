@@ -1,18 +1,28 @@
-import { Check, Minus, Monitor, Moon, Sun } from 'lucide-react'
+import { Check, Download, Minus, Monitor, Moon, Sun } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { ErrorState } from '@/components/ErrorState'
 import { PageHeader } from '@/components/PageHeader'
 import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   useSettings,
   useSystemStatus,
   useUpdateSettings,
+  type Settings,
   type SystemStatus,
+  type TranscriptionProvider,
 } from '@/features/settings/api'
 import { useTheme, type Theme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
@@ -201,6 +211,144 @@ function SystemStatusList() {
   )
 }
 
+/** A labelled dropdown that saves its setting as soon as a value is picked. */
+function SettingSelect<T extends string>({
+  id,
+  label,
+  hint,
+  value,
+  options,
+  onChange,
+}: {
+  id: string
+  label: string
+  hint?: string
+  value: T
+  options: { value: T; label: string; disabled?: boolean }[]
+  onChange: (value: T) => void
+}) {
+  return (
+    <div className="grid max-w-xs gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={value} onValueChange={(next) => onChange(next as T)}>
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {hint && <p className="text-muted-foreground text-xs leading-relaxed">{hint}</p>}
+    </div>
+  )
+}
+
+const SPEEDS = ['0.75', '0.85', '1', '1.15', '1.25']
+const THRESHOLDS = ['0.7', '0.75', '0.8', '0.85', '0.9', '0.95', '1']
+const TARGETS = ['50', '55', '60', '65', '70', '75', '80']
+const WHISPER_MODELS = ['large-v3', 'large-v3-turbo', 'medium', 'small']
+
+/** Saves one setting and reports the outcome. */
+function useSaveSetting() {
+  const updateSettings = useUpdateSettings()
+  return (changes: Partial<Settings>) =>
+    updateSettings.mutate(changes, {
+      onSuccess: () => toast.success('Saved'),
+      onError: (error) => toast.error(error.message),
+    })
+}
+
+function PracticeSettings() {
+  const settings = useSettings()
+  const save = useSaveSetting()
+  if (!settings.data) return <Skeleton className="h-40 max-w-xs" />
+  const data = settings.data
+
+  return (
+    <div className="grid gap-6">
+      <SettingSelect
+        id="default-speed"
+        label="Default playback speed"
+        value={String(data.playback_speed)}
+        options={SPEEDS.map((speed) => ({ value: speed, label: `${speed}×` }))}
+        onChange={(value) => save({ playback_speed: Number(value) })}
+      />
+      <SettingSelect
+        id="review-threshold"
+        label="Accuracy needed to pass a dictation"
+        hint="A sentence that scores below this goes into review."
+        value={String(data.review_accuracy_threshold)}
+        options={THRESHOLDS.map((value) => ({
+          value,
+          label: `${Math.round(Number(value) * 100)}%`,
+        }))}
+        onChange={(value) => save({ review_accuracy_threshold: Number(value) })}
+      />
+      <SettingSelect
+        id="extensive-target"
+        label="Target share of extensive listening"
+        hint="The rest is intensive work in Kuuntele. A common recommendation is about two thirds extensive."
+        value={String(data.extensive_target_pct)}
+        options={TARGETS.map((value) => ({
+          value,
+          label: `${value}% extensive, ${100 - Number(value)}% intensive`,
+        }))}
+        onChange={(value) => save({ extensive_target_pct: Number(value) })}
+      />
+    </div>
+  )
+}
+
+function TranscriptionSettings() {
+  const settings = useSettings()
+  const status = useSystemStatus()
+  const save = useSaveSetting()
+  if (!settings.data) return <Skeleton className="h-28 max-w-xs" />
+  const data = settings.data
+  const system = status.data
+  const usesLocalModel = ['auto', 'mlx', 'faster_whisper'].includes(data.transcription_provider)
+
+  return (
+    <div className="grid gap-6">
+      <SettingSelect<TranscriptionProvider>
+        id="default-provider"
+        label="Default transcription"
+        hint="Used for new imports unless you choose another in the import dialog."
+        value={data.transcription_provider}
+        options={[
+          { value: 'auto', label: 'Automatic (local Whisper)' },
+          { value: 'mlx', label: 'This Mac (MLX)', disabled: system && !system.mlx_whisper },
+          {
+            value: 'faster_whisper',
+            label: 'This machine (faster-whisper)',
+            disabled: system && !system.faster_whisper,
+          },
+          { value: 'openai', label: 'OpenAI', disabled: system && !system.openai_key },
+          { value: 'groq', label: 'Groq', disabled: system && !system.groq_key },
+        ]}
+        onChange={(value) => save({ transcription_provider: value })}
+      />
+      {usesLocalModel && (
+        <SettingSelect
+          id="whisper-model"
+          label="Local Whisper model"
+          hint="large-v3 is the most accurate. The others are faster; a model is downloaded the first time it is used."
+          value={data.whisper_model}
+          options={[...new Set([data.whisper_model, ...WHISPER_MODELS])].map((model) => ({
+            value: model,
+            label: model,
+          }))}
+          onChange={(value) => save({ whisper_model: value })}
+        />
+      )}
+    </div>
+  )
+}
+
 export function SettingsPage() {
   return (
     <>
@@ -213,6 +361,33 @@ export function SettingsPage() {
         description="The dashboard counts down to this date."
       >
         <TestDateField />
+      </Section>
+      <Section
+        title="Practice"
+        description="Defaults for listening, dictation and the balance of your listening time."
+      >
+        <PracticeSettings />
+      </Section>
+      <Section
+        title="Transcription"
+        description="How new clips are turned into text."
+      >
+        <TranscriptionSettings />
+      </Section>
+      <Section
+        title="Export"
+        description="Take your saved words and review sentences to Anki."
+      >
+        <Button asChild variant="outline">
+          <a href="/api/export/anki" download>
+            <Download />
+            Export for Anki
+          </a>
+        </Button>
+        <p className="text-muted-foreground mt-3 max-w-prose text-sm leading-relaxed">
+          A zip file with two CSV files (vocabulary, and the sentences in review) and an audio
+          snippet for each row. The README inside explains how to import it.
+        </p>
       </Section>
       <Section
         title="System"

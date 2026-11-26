@@ -7,15 +7,9 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
 import { ThemeProvider } from '@/lib/theme'
-import { NotFoundPage } from '@/routes/NotFoundPage'
-import { ClipPage } from '@/routes/ClipPage'
-import { CyclePage } from '@/routes/CyclePage'
-import { DashboardPage } from '@/routes/DashboardPage'
-import { DictationPage } from '@/routes/DictationPage'
 import { ErrorPage } from '@/routes/ErrorPage'
 import { LibraryPage } from '@/routes/LibraryPage'
-import { ListeningLogPage } from '@/routes/PlaceholderPages'
-import { ReviewPage } from '@/routes/ReviewPage'
+import { NotFoundPage } from '@/routes/NotFoundPage'
 import { SettingsPage } from '@/routes/SettingsPage'
 import { VocabularyPage } from '@/routes/VocabularyPage'
 
@@ -35,14 +29,36 @@ const router = createBrowserRouter([
   {
     element: <AppShell />,
     errorElement: <ErrorPage />,
+    // Pages that pull in the charting or waveform libraries are loaded on
+    // demand, so the first page does not have to download all of them.
     children: [
-      { path: '/', element: <DashboardPage /> },
+      {
+        path: '/',
+        lazy: async () => ({ Component: (await import('@/routes/DashboardPage')).DashboardPage }),
+      },
       { path: '/library', element: <LibraryPage /> },
-      { path: '/library/:clipId', element: <ClipPage /> },
-      { path: '/library/:clipId/dictate', element: <DictationPage /> },
-      { path: '/library/:clipId/cycle', element: <CyclePage /> },
-      { path: '/review', element: <ReviewPage /> },
-      { path: '/listening', element: <ListeningLogPage /> },
+      {
+        path: '/library/:clipId',
+        lazy: async () => ({ Component: (await import('@/routes/ClipPage')).ClipPage }),
+      },
+      {
+        path: '/library/:clipId/dictate',
+        lazy: async () => ({ Component: (await import('@/routes/DictationPage')).DictationPage }),
+      },
+      {
+        path: '/library/:clipId/cycle',
+        lazy: async () => ({ Component: (await import('@/routes/CyclePage')).CyclePage }),
+      },
+      {
+        path: '/review',
+        lazy: async () => ({ Component: (await import('@/routes/ReviewPage')).ReviewPage }),
+      },
+      {
+        path: '/listening',
+        lazy: async () => ({
+          Component: (await import('@/routes/ListeningLogPage')).ListeningLogPage,
+        }),
+      },
       { path: '/vocabulary', element: <VocabularyPage /> },
       { path: '/settings', element: <SettingsPage /> },
       { path: '*', element: <NotFoundPage /> },

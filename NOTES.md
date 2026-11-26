@@ -275,3 +275,74 @@ network), with about 200 test cases.
   clip "In progress".
 - **The player's keys live in one hook** (`usePlayerControls`), shared by the
   clip page and the cycle, so they cannot drift apart.
+
+## Imports and server restarts (found the hard way)
+
+While milestones 5 and 6 were being written, two real imports failed five
+times: the development server restarts on every backend edit, and a restart
+used to mark the running import as failed. Now:
+
+- An import interrupted by a restart **goes back in the queue and starts
+  again**, up to three times, before it is marked as failed.
+- The dev server reloads only for changes under `backend/app` (installing a
+  package no longer restarts it).
+
+A transcription still cannot resume halfway; it starts over. For long clips
+that is the remaining cost of a restart.
+
+## Milestone 7: review
+
+- **FSRS through the `fsrs` package** (version 6), with whole-day intervals.
+  The short "learning steps" (1 and 10 minutes) are switched off: typing a
+  sentence again a minute after seeing the answer tests memory of the answer,
+  not listening.
+- **A sentence enters review the first time a dictation of it scores below the
+  threshold**, in the cycle or in free practice. Its first review is due about
+  a day later (20 hours).
+- **Reviewing is dictating.** The rating is derived, not chosen: below the
+  threshold is "again"; passed with mistakes or with hints is "hard"; 95% or
+  better without hints is "good"; perfect on the first listen is "easy".
+- **Hints never lower the accuracy score**, but they cap the rating at "hard".
+- **Discarding an attempt undoes its effect on the schedule.** Each review log
+  stores the card as it was before, so a review made against a wrong
+  transcript can be rolled back.
+- **The review session takes a snapshot of the due sentences** when it starts
+  and shuffles them. Cards reviewed elsewhere meanwhile cannot shift the list.
+- **The dictation session is no longer tied to one clip.** It takes a list of
+  sentences with their clips and switches the audio source between them.
+
+## Milestone 8: dashboard, listening log, export, settings
+
+- **One request feeds the dashboard** (`GET /api/dashboard`). Everything is
+  bucketed by local calendar day in Python, not SQL, so SQLite and Postgres
+  give the same answers.
+- **Streak:** consecutive days with any listening or dictation. If today has
+  nothing yet, yesterday's streak still stands.
+- **The extensive/intensive balance is judged over the last 14 days** and shown
+  as a meter with the target as a tick. Within five points of the target
+  counts as on target.
+- **Focus card:** the two commonest error kinds of the last seven days, each
+  with a fixed tip (the tips are in `features/dictation/categories.ts`).
+- **Chart colours were validated, and changed.** The first error-category
+  colours failed a colour-blindness check (brick and brown were
+  indistinguishable for protan vision; olive and green were too close for
+  anyone). The palette in `index.css` now passes in both themes for
+  neighbouring segments. In the diff, the text keeps its normal colour and the
+  tint and underline carry the category.
+- **Chart conventions** (top of `features/dashboard/charts.tsx`): thin marks, a
+  2 px gap in the card colour between stacked segments, quiet grid, a legend
+  whenever there are two or more series, a tooltip on every chart, and a
+  screen-reader table of the same data.
+- **No dual axes.** Speech rate against accuracy is a scatter plot with one
+  dot per clip.
+- **The listening timer keeps its start time in the browser's storage**, so it
+  survives leaving the page or closing the tab.
+- **Intensive time cannot be deleted from the log**; it is measured, not
+  entered.
+- **Anki export is a zip**: two CSV files with the header lines Anki reads
+  (`#separator`, `#columns`) and one MP3 snippet per row, cut with ffmpeg.
+  "Failed sentences" means the sentences that have a review card. A snippet
+  that cannot be cut leaves its audio field empty; the export still succeeds.
+- **Settings save on change**; there is no Save button.
+- **Pages that use the chart or waveform libraries load on demand**, to keep
+  the first page light.

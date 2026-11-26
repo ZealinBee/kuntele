@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 
 interface PageHeaderProps {
   /** Small label above the title; the Finnish name of the page. */
@@ -10,6 +10,11 @@ interface PageHeaderProps {
 }
 
 export function PageHeader({ eyebrow, title, description, actions }: PageHeaderProps) {
+  // The browser tab names the page, which also helps screen readers and history.
+  useEffect(() => {
+    document.title = `${title} · Kuuntele`
+  }, [title])
+
   return (
     <header className="mb-10 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
       <div className="min-w-0">

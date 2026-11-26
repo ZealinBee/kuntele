@@ -87,6 +87,22 @@ def make_upload_audio(source: Path, target: Path, start: float, duration: float)
     )  # fmt: skip
 
 
+def cut_snippet(source: Path, target: Path, start: float, end: float) -> None:
+    """Save one stretch of a clip as an MP3, for use on a flashcard.
+
+    A little audio is kept on each side so that no syllable is clipped.
+    """
+    begin = max(start - 0.1, 0.0)
+    _run(
+        [
+            "ffmpeg", "-y", "-v", "error",
+            "-ss", f"{begin:.3f}", "-t", f"{end + 0.2 - begin:.3f}", "-i", str(source),
+            "-vn", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "64k",
+            str(target),
+        ]
+    )  # fmt: skip
+
+
 def compute_peaks(source: Path, buckets_per_second: int = 20) -> list[float]:
     """The waveform outline: the loudest sample in each small slice, from 0 to 1.
 

@@ -1,4 +1,4 @@
-import { BookMarked, Pause, Play, Search, SearchX, Trash2 } from 'lucide-react'
+import { BookMarked, Download, Pause, Play, Search, SearchX, Trash2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useDeferredValue, useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -144,6 +144,14 @@ export function VocabularyPage() {
         eyebrow="Sanasto"
         title="Vocabulary"
         description="Words you saved from transcripts, each with the sentence it came from."
+        actions={
+          <Button asChild variant="outline">
+            <a href="/api/export/anki" download>
+              <Download />
+              Export for Anki
+            </a>
+          </Button>
+        }
       />
 
       {(searching || (words.data && words.data.length > 0)) && (

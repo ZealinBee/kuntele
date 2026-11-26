@@ -78,3 +78,35 @@ export const EQUIVALENCE_NOTES: Record<EquivalenceNote, string> = {
   number_written_differently: 'Same number, written differently',
   written_together_or_apart: 'Same words, written together or apart',
 }
+
+/** Each category's colour, for charts (the same colours as in the diff). */
+export const CATEGORY_COLORS: Record<ErrorCategory, string> = {
+  missing_word: 'var(--err-missing)',
+  extra_word: 'var(--err-extra)',
+  wrong_ending: 'var(--err-ending)',
+  vowel_length: 'var(--err-vowel)',
+  consonant_length: 'var(--err-consonant)',
+  umlaut: 'var(--err-umlaut)',
+  number: 'var(--err-number)',
+  wrong_word: 'var(--err-word)',
+}
+
+/** One line of advice per category, for the dashboard's focus card. */
+export const CATEGORY_TIPS: Record<ErrorCategory, string> = {
+  missing_word:
+    'Small unstressed words (on, se, ja, niin) vanish in fast speech. Replay at 0.85× and count the beats.',
+  extra_word:
+    'You are writing words that were not said. Trust the audio over what the sentence "should" say.',
+  wrong_ending:
+    'Endings carry the grammar. Listen to the last syllable of each word: -ssa or -sta, -lla or -lle?',
+  vowel_length:
+    'Long vowels last about twice as long. Tap the rhythm: tuli (short) against tuuli (long).',
+  consonant_length:
+    'A double consonant is a tiny pause before the sound. Listen for the stop in kukka against kuka.',
+  umlaut:
+    'ä and ö are front vowels: ä as in "cat", a as in "father". Minimal pairs help: sää and saa.',
+  number:
+    'Numbers go by fast. Practise them on their own: dates, prices and times from news clips.',
+  wrong_word:
+    'When a whole word is off, it is usually vocabulary. Save the word and meet it again in review.',
+}

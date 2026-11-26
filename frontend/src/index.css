@@ -47,16 +47,26 @@
   --success: #3d7a55;
   --warning: #9a6b1f;
 
-  /* Dictation error categories. Soft, distinct hues; each is also paired with
-     its own underline style (see .err-* below), so colour is never the only cue. */
-  --err-missing: #3f5f9a; /* slate blue */
-  --err-extra: #7a4e9e; /* violet */
-  --err-ending: #8a5a06; /* ochre */
-  --err-vowel: #1e7a52; /* green */
-  --err-consonant: #5c6b10; /* olive */
-  --err-umlaut: #a4436f; /* rose */
-  --err-number: #7a5230; /* brown */
-  --err-word: #a94a38; /* brick */
+  /* Dictation error categories, used in the diff and in the charts.
+     This order and these steps were checked with a palette validator so that
+     neighbours stay distinguishable with colour-blindness (protan, deutan) and
+     against the card surface. Keep the order; if you change a value, re-check.
+     In the diff each category also has its own underline style (.err-* below). */
+  --err-missing: #3a78c2; /* blue */
+  --err-extra: #d9703c; /* orange */
+  --err-ending: #1f9f7a; /* aqua */
+  --err-vowel: #b98300; /* amber */
+  --err-consonant: #cc6690; /* magenta */
+  --err-umlaut: #2a7d2a; /* green */
+  --err-number: #6a58c9; /* violet */
+  --err-word: #cf4a44; /* red */
+
+  /* Charts: the two kinds of listening, and recessive axes and grid lines. */
+  --chart-extensive: #1f9f7a;
+  --chart-intensive: #b98300;
+  --chart-accent: #3a78c2; /* a single series on its own */
+  --chart-grid: #e6e0d3;
+  --chart-axis: #7d776b;
 
   --radius: 0.625rem;
   --shadow-color: 30 25% 30%;
@@ -96,14 +106,21 @@
   --success: #7cc096;
   --warning: #d9aa5a;
 
-  --err-missing: #93b4ee;
-  --err-extra: #c5a0e4;
-  --err-ending: #e2b660;
-  --err-vowel: #72d2a4;
-  --err-consonant: #bccb6c;
-  --err-umlaut: #f0a0c4;
-  --err-number: #d6aa86;
-  --err-word: #f09480;
+  /* The same eight hues, stepped for the dark surface (also validated). */
+  --err-missing: #3987e5;
+  --err-extra: #d95926;
+  --err-ending: #199e70;
+  --err-vowel: #c98500;
+  --err-consonant: #d55181;
+  --err-umlaut: #0ca30c;
+  --err-number: #9085e9;
+  --err-word: #e66767;
+
+  --chart-extensive: #199e70;
+  --chart-intensive: #c98500;
+  --chart-accent: #3987e5;
+  --chart-grid: #263143;
+  --chart-axis: #8892a0;
 
   --shadow-color: 220 40% 4%;
 
@@ -248,8 +265,8 @@
 .err-word { --err: var(--err-word); }
 
 .err-mark {
-  color: var(--err);
-  background: color-mix(in srgb, var(--err) 13%, transparent);
+  /* The text keeps its normal colour; the tint and the underline carry the category. */
+  background: color-mix(in srgb, var(--err) 18%, transparent);
   border-radius: 3px;
   text-decoration-color: var(--err);
   text-decoration-thickness: 2px;

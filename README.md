@@ -6,19 +6,24 @@ listening cycle: gist listen → detail listen → reveal → dictate → final 
 It runs locally. The code is laid out so it can later be deployed as a
 multi-user web app without a rewrite (see `NOTES.md`).
 
-## Status
+## What it does
 
-Built milestone by milestone. Done so far:
+- **Library:** import audio or video by file or by link (Yle Areena, YouTube,
+  anything yt-dlp supports). Clips are transcribed with Whisper and split into
+  sentences with word timings.
+- **Listening cycle:** work through a clip in five steps: gist, detail (flag
+  hard sentences), reveal (read along, look words up), dictate, final listen.
+- **Dictation:** write what you hear, one sentence at a time. Mistakes are
+  shown by kind (missing word, wrong ending, vowel length, ...), and spoken
+  and written forms of the same word (mä / minä) are accepted as equal.
+- **Review:** sentences you got wrong come back on a spaced schedule (FSRS).
+- **Vocabulary:** save words with their dictionary form, a gloss and the
+  sentence they came from; export to Anki with audio.
+- **Listening log and dashboard:** log easy listening outside the app, and see
+  accuracy, error patterns and the balance of extensive and intensive
+  listening, with a countdown to the YKI test.
 
-- [x] 1. Scaffolding, database models and migrations, design tokens, theme, app shell
-- [x] 2. Import pipeline, transcription, library
-- [x] 3. Player with waveform, transcript editor
-- [x] 4. Dictation mode with Finnish-aware diff
-- [x] 5. Claude explanations, Voikko lemmas, vocabulary
-- [x] 6. The 5-step listening cycle
-- [ ] 7. Spaced-repetition review
-- [ ] 8. Dashboard, listening log, Anki export, settings
-- [ ] 9. Polish
+Not built yet: Docker Compose and deployment (see `NOTES.md`).
 
 ## Requirements
 
@@ -178,3 +183,23 @@ scripts/dev.sh  Runs backend and frontend together
 - In the transcript editor: `↑` `↓` select a sentence, `enter` edits its text,
   `shift+←/→` move its start, `alt+←/→` move its end, `s` splits it, `m` merges
   it with the next.
+- On the Review page, `enter` starts the review; it then uses the dictation keys.
+
+## Anki export
+
+Settings and the Vocabulary page have an **Export for Anki** button. It
+downloads a zip with `vocabulary.csv`, `sentences.csv` (the sentences in
+review) and a `media` folder of audio snippets. The README inside the zip
+explains the two import steps: copy the media files into Anki's media folder,
+then import the CSV files.
+
+## While developing
+
+`make dev` restarts the backend whenever a file under `backend/app` changes. A
+restart interrupts a running import; it starts again from the beginning by
+itself afterwards. For a long import, avoid editing backend code until it has
+finished, or run the backend without reloading:
+
+```sh
+cd backend && uv run uvicorn app.main:app --port 8000
+```
