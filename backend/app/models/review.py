@@ -38,3 +38,7 @@ class ReviewLog(SQLModel, table=True):
     reviewed_at: datetime = Field(
         default_factory=utcnow, sa_type=UTCDateTime, nullable=False, index=True
     )
+    # The card as it was before this review, so the review can be undone
+    # (when the attempt is discarded because the transcript was wrong).
+    previous_state: dict[str, Any] = Field(default_factory=dict, sa_type=JSON)
+    previous_due: datetime | None = Field(default=None, sa_type=UTCDateTime, nullable=True)

@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { Kbd, ShortcutKeys } from '@/components/Kbd'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { useUpdateSentence, type ClipDetail, type Sentence } from '@/features/library/api'
+import { useFixSentenceText, type ClipDetail, type Sentence } from '@/features/library/api'
 import { PLAYBACK_SPEEDS } from '@/features/player/engine'
 import { usePlayer } from '@/features/player/PlayerContext'
 import { useShortcut } from '@/lib/shortcuts'
@@ -43,10 +43,36 @@ function secondsSince(timestamp: number): number {
   return Math.round((Date.now() - timestamp) / 100) / 10
 }
 
+/** 1 -> "1 day", 12.4 -> "12 days", 45 -> "6 weeks", 200 -> "7 months" */
+function formatInterval(days: number): string {
+  const plural = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'}`
+  if (days < 21) return plural(Math.max(Math.round(days), 1), 'day')
+  if (days < 84) return plural(Math.round(days / 7), 'week')
+  return plural(Math.round(days / 30), 'month')
+}
+
+/** One sentence to dictate, and the clip whose audio it is in. */
+export interface DictationItem {
+  sentence: Sentence
+  clipId: number
+  /** Shown above the sentence when the items come from several clips. */
+  clipTitle?: string
+}
+
+/** Make dictation items out of some of a clip's sentences, keeping transcript order. */
+export function itemsFromClip(clip: ClipDetail, sentenceIds?: number[]): DictationItem[] {
+  const wanted = sentenceIds ? new Set(sentenceIds) : null
+  return clip.sentences
+    .filter((sentence) => wanted === null || wanted.has(sentence.id))
+    .map((sentence) => ({ sentence, clipId: clip.id }))
+}
+
 interface DictationSessionProps {
-  clip: ClipDetail
-  /** The sentences to dictate, in order. */
-  sentenceIds: number[]
+  /**
+   * The sentences to dictate, in order. Read once, when the session starts:
+   * later changes to this prop are ignored, so the list cannot shift mid-session.
+   */
+  items: DictationItem[]
   context: AttemptContext
   /** The listening-cycle session this belongs to, if any. */
   sessionId?: number
@@ -62,8 +88,7 @@ interface DictationSessionProps {
  * hear, check, read the result, move on. Must be inside a <PlayerProvider>.
  */
 export function DictationSession({
-  clip,
-  sentenceIds,
+  items: initialItems,
   context,
   sessionId,
   onExit,
@@ -74,10 +99,12 @@ export function DictationSession({
   const check = useCheckDictation()
   const discard = useDiscardAttempt()
   const explain = useExplainAttempt()
-  const updateSentence = useUpdateSentence(clip.id)
+  const updateSentence = useFixSentenceText()
 
-  // The list can be restarted with only the missed sentences.
-  const [queue, setQueue] = useState(sentenceIds)
+  // My own copy of the items, so a transcript fix can be applied to it directly.
+  const [items, setItems] = useState(initialItems)
+  // The ids still to do, in order. Restarted with only the missed sentences.
+  const [queue, setQueue] = useState(() => initialItems.map((item) => item.sentence.id))
   const [index, setIndex] = useState(0)
   const [attempts, setAttempts] = useState(() => new Map<number, Attempt>())
   const [finished, setFinished] = useState(false)
@@ -92,11 +119,12 @@ export function DictationSession({
   const startedAt = useRef(0)
   const textarea = useRef<HTMLTextAreaElement>(null)
 
-  // Look sentences up by id each render, so transcript fixes show at once.
-  const sentences = queue
-    .map((id) => clip.sentences.find((sentence) => sentence.id === id))
-    .filter((sentence): sentence is Sentence => sentence !== undefined)
-  const sentence = sentences[index]
+  const queued = queue
+    .map((id) => items.find((item) => item.sentence.id === id))
+    .filter((item): item is DictationItem => item !== undefined)
+  const sentences = queued.map((item) => item.sentence)
+  const current = queued[index]
+  const sentence = current?.sentence
   const typing = result === null && fixing === null && !finished
   const words = sentence ? hintWords(sentence.text) : []
 
@@ -123,8 +151,12 @@ export function DictationSession({
     if (sentenceId === undefined || finished) return
     startedAt.current = Date.now()
     plays.current = 1
-    const current = clip.sentences.find((item) => item.id === sentenceId)
-    if (current) player.playRange(current.start_s, current.end_s)
+    const item = items.find((candidate) => candidate.sentence.id === sentenceId)
+    if (item) {
+      // Consecutive sentences can come from different clips.
+      player.load(`/api/clips/${item.clipId}/audio`)
+      player.playRange(item.sentence.start_s, item.sentence.end_s)
+    }
     textarea.current?.focus()
     return () => player.pause()
     // Only when the sentence changes: not when its text is edited.
@@ -228,7 +260,16 @@ export function DictationSession({
     updateSentence.mutate(
       { sentenceId: sentence.id, text },
       {
-        onSuccess: () => {
+        onSuccess: (clip) => {
+          // Put the corrected sentence into my copy of the list.
+          const fixed = clip.sentences.find((candidate) => candidate.id === sentence.id)
+          if (fixed) {
+            setItems((previous) =>
+              previous.map((item) =>
+                item.sentence.id === fixed.id ? { ...item, sentence: fixed } : item,
+              ),
+            )
+          }
           toast.success('Transcript corrected. That attempt was not counted.')
           done()
         },
@@ -295,8 +336,9 @@ export function DictationSession({
     <div className="grid gap-6">
       <header className="flex items-center justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <p className="eyebrow mb-2">
+          <p className="eyebrow mb-2 truncate">
             Sanelu · sentence {index + 1} of {sentences.length}
+            {current.clipTitle && <span className="normal-case"> · {current.clipTitle}</span>}
           </p>
           <div
             role="progressbar"
@@ -378,6 +420,13 @@ export function DictationSession({
               className="grid gap-6"
             >
               <DiffView attempt={result} />
+              {result.review && (
+                <p className="text-muted-foreground text-sm" aria-live="polite">
+                  {result.review.rating === 'again'
+                    ? 'Not there yet: this sentence comes back tomorrow.'
+                    : `This sentence comes back in ${formatInterval(result.review.interval_days)}.`}
+                </p>
+              )}
               {!explain.isIdle && (
                 <ExplanationPanel explanation={explain.data} error={explain.error} />
               )}

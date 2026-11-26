@@ -5,7 +5,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { DictationSession } from '@/features/dictation/DictationSession'
+import { DictationSession, itemsFromClip } from '@/features/dictation/DictationSession'
 import { useClip } from '@/features/library/api'
 import { PlayerProvider } from '@/features/player/PlayerContext'
 
@@ -64,8 +64,7 @@ export function DictationPage() {
     <div className="mx-auto max-w-3xl">
       <PlayerProvider key={clipId} src={`/api/clips/${clipId}/audio`}>
         <DictationSession
-          clip={clip.data}
-          sentenceIds={sentenceIds}
+          items={itemsFromClip(clip.data, sentenceIds)}
           context="practice"
           onExit={backToClip}
         />

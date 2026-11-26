@@ -57,6 +57,10 @@ export interface Attempt {
   /** False once discarded because the transcript itself was wrong. */
   counted: boolean
   created_at: string
+  /** For a review attempt: how it was rated and when the sentence comes back. */
+  review: { rating: 'again' | 'hard' | 'good' | 'easy'; next_due: string; interval_days: number } | null
+  /** True when this attempt put the sentence into the review queue. */
+  queued_for_review: boolean
 }
 
 export type AttemptContext = 'cycle' | 'review' | 'practice'

@@ -4,6 +4,7 @@ import { NavLink } from 'react-router'
 import { Kbd } from '@/components/Kbd'
 import { Logo, LogoMark } from '@/components/Logo'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useReviewSummary } from '@/features/review/api'
 import { NAV_ITEMS } from '@/lib/navigation'
 import { useTheme, type Theme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
@@ -11,6 +12,20 @@ import { cn } from '@/lib/utils'
 const NEXT_THEME: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' }
 const THEME_LABEL: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 const THEME_ICON = { system: Monitor, light: Sun, dark: Moon }
+
+/** The number of sentences due for review, shown next to "Review". */
+function DueBadge() {
+  const due = useReviewSummary().data?.due_count ?? 0
+  if (due === 0) return null
+  return (
+    <span
+      aria-label={`${due} due`}
+      className="bg-lake text-background absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums lg:static lg:ml-auto lg:h-5 lg:min-w-5 lg:text-[11px]"
+    >
+      {due}
+    </span>
+  )
+}
 
 interface SidebarProps {
   onOpenPalette: () => void
@@ -41,7 +56,7 @@ export function Sidebar({ onOpenPalette, onOpenShortcuts }: SidebarProps) {
                 to={item.path}
                 end={item.path === '/'}
                 className={cn(
-                  'group text-muted-foreground flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-200',
+                  'group text-muted-foreground relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-200',
                   'hover:bg-accent hover:text-foreground',
                   'aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-soft',
                 )}
@@ -51,6 +66,7 @@ export function Sidebar({ onOpenPalette, onOpenShortcuts }: SidebarProps) {
                   strokeWidth={1.75}
                 />
                 <span className="hidden lg:inline">{item.label}</span>
+                {item.path === '/review' && <DueBadge />}
               </NavLink>
             </TooltipTrigger>
             {/* The label is already visible on wide screens, so only show the tooltip on the rail. */}

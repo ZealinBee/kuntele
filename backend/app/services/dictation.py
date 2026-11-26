@@ -1,5 +1,6 @@
 """Checking a dictation answer and recording the attempt."""
 
+from dataclasses import dataclass
 from typing import Any
 
 from sqlmodel import Session
@@ -15,7 +16,21 @@ from app.finnish.dictation import (
 )
 from app.models import AttemptError, DictationAttempt, Sentence, UserSettings
 from app.models.enums import AttemptContext
+from app.services import review
 from app.services.listening import add_intensive_time
+from app.services.review import ReviewOutcome
+
+
+@dataclass
+class AttemptOutcome:
+    """A checked attempt and what it did to the review schedule."""
+
+    attempt: DictationAttempt
+    result: DictationResult
+    # Set when the attempt was itself a review.
+    review: ReviewOutcome | None = None
+    # True when this attempt put the sentence into the review queue for the first time.
+    queued_for_review: bool = False
 
 
 def passing_threshold(session: Session, user_id: int) -> float:
@@ -35,7 +50,7 @@ def record_attempt(
     duration_s: float | None = None,
     lemmatize: Lemmatizer | None = None,
     judge_equivalent: EquivalenceJudge | None = None,
-) -> tuple[DictationAttempt, DictationResult]:
+) -> "AttemptOutcome":
     """Check `answer` against the sentence and save the attempt with its errors."""
     result = check_dictation(sentence.text, answer, lemmatize, judge_equivalent)
 
@@ -75,9 +90,20 @@ def record_attempt(
     if context != AttemptContext.CYCLE and duration_s:
         add_intensive_time(session, sentence.user_id, sentence.clip_id, duration_s)
 
+    # Spaced repetition: a review reschedules the sentence's card; a failed
+    # dictation anywhere else puts the sentence into the review queue.
+    threshold = passing_threshold(session, sentence.user_id)
+    outcome = AttemptOutcome(attempt=attempt, result=result)
+    if context == AttemptContext.REVIEW:
+        card, _created = review.ensure_card(session, sentence)
+        rating = review.rating_for(result.accuracy, threshold, hints or {}, replay_count)
+        outcome.review = review.apply_review(session, card, attempt, rating)
+    elif result.accuracy < threshold:
+        _card, outcome.queued_for_review = review.ensure_card(session, sentence)
+
     session.commit()
     session.refresh(attempt)
-    return attempt, result
+    return outcome
 
 
 # Asking Claude costs money, so the judge is only consulted for plausible pairs.

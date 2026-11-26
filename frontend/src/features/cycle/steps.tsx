@@ -10,7 +10,7 @@ import { Link } from 'react-router'
 import { Kbd } from '@/components/Kbd'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { DictationSession } from '@/features/dictation/DictationSession'
+import { DictationSession, itemsFromClip } from '@/features/dictation/DictationSession'
 import type { ClipDetail } from '@/features/library/api'
 import { TranscriptView } from '@/features/transcript/TranscriptView'
 import { formatDuration } from '@/lib/format'
@@ -202,8 +202,7 @@ export function DictateStep({ clip, session, onDone }: DictateStepProps) {
   if (chosen !== null) {
     return (
       <DictationSession
-        clip={clip}
-        sentenceIds={chosen}
+        items={itemsFromClip(clip, chosen)}
         context="cycle"
         sessionId={session.id}
         onExit={onDone}

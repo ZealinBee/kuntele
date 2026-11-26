@@ -5,8 +5,8 @@ import { AudioEngine, type PlayerState } from './engine'
 const PlayerContext = createContext<AudioEngine | null>(null)
 
 interface PlayerProviderProps {
-  /** URL of the audio file. */
-  src: string
+  /** URL of the audio file. Leave out when the audio is chosen later with `player.load()`. */
+  src?: string
   children: ReactNode
 }
 

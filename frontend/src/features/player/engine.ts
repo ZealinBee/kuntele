@@ -156,6 +156,18 @@ export class AudioEngine {
 
   // --- Controls --------------------------------------------------------------
 
+  /**
+   * Switch to a different audio file. Does nothing if it is already loaded.
+   * Used where consecutive sentences can come from different clips (review).
+   */
+  load(src: string) {
+    const audio = this.audio
+    if (!audio) return
+    if (audio.src === new URL(src, window.location.href).href) return
+    audio.src = src
+    this.update({ time: 0, duration: 0, range: null, ready: false, error: null })
+  }
+
   play() {
     void this.audio?.play().catch(() => {
       // Browsers reject play() if it is interrupted by a pause; that is fine.

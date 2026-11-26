@@ -20,6 +20,7 @@ from app.services.dictation import (
     passing_threshold,
     record_attempt,
 )
+from app.services.review import undo_attempt
 
 router = APIRouter(prefix="/dictation", tags=["dictation"])
 
@@ -44,6 +45,13 @@ class CheckRequest(BaseModel):
     duration_s: float | None = Field(default=None, ge=0)
 
 
+class ReviewInfo(BaseModel):
+    # "again", "hard", "good" or "easy".
+    rating: str
+    next_due: datetime
+    interval_days: float
+
+
 class AttemptRead(BaseModel):
     id: int
     sentence_id: int | None
@@ -60,6 +68,10 @@ class AttemptRead(BaseModel):
     hints: dict[str, Any]
     counted: bool
     created_at: datetime
+    # For a review attempt: how it was rated and when the sentence comes back.
+    review: ReviewInfo | None = None
+    # True when this attempt put the sentence into the review queue.
+    queued_for_review: bool = False
 
 
 def attempt_to_read(session: Session, attempt: DictationAttempt) -> AttemptRead:
@@ -102,7 +114,7 @@ def check_answer(
     lemmatizer: LemmatizerDep,
 ) -> AttemptRead:
     sentence, _clip = get_sentence_or_404(session, user, request.sentence_id)
-    attempt, _result = record_attempt(
+    outcome = record_attempt(
         session,
         sentence,
         request.answer,
@@ -116,7 +128,15 @@ def check_answer(
         lemmatize=lemmatizer.lemmas if lemmatizer else None,
         judge_equivalent=make_equivalence_judge(session, ai) if ai else None,
     )
-    return attempt_to_read(session, attempt)
+    read = attempt_to_read(session, outcome.attempt)
+    read.queued_for_review = outcome.queued_for_review
+    if outcome.review is not None:
+        read.review = ReviewInfo(
+            rating=outcome.review.rating,
+            next_due=outcome.review.next_due,
+            interval_days=outcome.review.interval_days,
+        )
+    return read
 
 
 class Reduction(BaseModel):
@@ -166,6 +186,8 @@ def discard_attempt(attempt_id: int, user: CurrentUser, session: SessionDep) -> 
     not show up in statistics or schedule a review.
     """
     attempt = get_attempt_or_404(session, user, attempt_id)
+    if attempt.counted:
+        undo_attempt(session, attempt)
     attempt.counted = False
     session.add(attempt)
     session.exec(delete(AttemptError).where(col(AttemptError.attempt_id) == attempt.id))

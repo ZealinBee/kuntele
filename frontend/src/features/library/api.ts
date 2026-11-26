@@ -224,6 +224,22 @@ export function useUpdateSentence(clipId: number) {
   )
 }
 
+/**
+ * Correct a sentence's text when the clip is not known in advance (dictation
+ * and review, where sentences can come from any clip). Returns the whole clip.
+ */
+export function useFixSentenceText() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ sentenceId, text }: { sentenceId: number; text: string }) =>
+      apiPatch<ClipDetail>(`/sentences/${sentenceId}`, { text }),
+    onSuccess: (clip) => {
+      queryClient.setQueryData(keys.detail(clip.id), clip)
+      void queryClient.invalidateQueries({ queryKey: ['clips', 'list'] })
+    },
+  })
+}
+
 /** Join a sentence with the one after it. */
 export function useMergeSentence(clipId: number) {
   return useTranscriptMutation(clipId, (sentenceId: number) =>
