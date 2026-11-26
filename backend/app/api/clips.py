@@ -371,9 +371,8 @@ def list_tags(user: CurrentUser, session: SessionDep) -> list[TagCount]:
     return [TagCount(name=name, count=count) for name, count in rows]
 
 
-@router.get("/clips/{clip_id}", response_model=ClipDetail)
-def read_clip(clip_id: int, user: CurrentUser, session: SessionDep) -> ClipDetail:
-    clip = get_clip_or_404(session, user, clip_id)
+def build_clip_detail(session: Session, clip: Clip) -> ClipDetail:
+    """A clip with all of its sentences, in order."""
     sentences = session.exec(
         select(Sentence).where(Sentence.clip_id == clip.id).order_by(col(Sentence.position))
     ).all()
@@ -382,6 +381,11 @@ def read_clip(clip_id: int, user: CurrentUser, session: SessionDep) -> ClipDetai
         **summary.model_dump(),
         sentences=[SentenceRead(**sentence.model_dump()) for sentence in sentences],
     )
+
+
+@router.get("/clips/{clip_id}", response_model=ClipDetail)
+def read_clip(clip_id: int, user: CurrentUser, session: SessionDep) -> ClipDetail:
+    return build_clip_detail(session, get_clip_or_404(session, user, clip_id))
 
 
 @router.get("/clips/{clip_id}/audio")

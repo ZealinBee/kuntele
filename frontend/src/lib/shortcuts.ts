@@ -92,6 +92,11 @@ function isTypingTarget(target: EventTarget | null): boolean {
     : target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement
 }
 
+/** Buttons and links: Enter must keep activating them, whatever shortcuts exist. */
+function isActivatable(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && target.closest('button, a[href], summary') !== null
+}
+
 function findShortcut(keys: string, typing: boolean): RegisteredShortcut | undefined {
   for (let index = registered.length - 1; index >= 0; index -= 1) {
     const shortcut = registered[index]
@@ -113,6 +118,7 @@ function onKeyDown(event: KeyboardEvent) {
   const combo = comboFromEvent(event)
   if (!combo) return
   const typing = isTypingTarget(event.target)
+  if (combo === 'enter' && isActivatable(event.target)) return
 
   if (pendingPrefix) {
     const sequence = `${pendingPrefix} ${combo}`

@@ -198,6 +198,33 @@
   }
 }
 
+/* --------------------------------------------------------------------------
+   Waveform (wavesurfer.js draws inside a shadow root; ::part reaches into it)
+   -------------------------------------------------------------------------- */
+
+/* Each sentence is a region; its left edge marks where the sentence begins. */
+.waveform ::part(region) {
+  border-left: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
+  transition: background-color 200ms var(--ease-calm);
+}
+
+/* Drag handles, visible only while editing sentence boundaries. */
+.waveform ::part(region-handle) {
+  width: 7px;
+  border: 0;
+  opacity: 0;
+}
+
+.waveform[data-editable='true'] ::part(region-handle) {
+  opacity: 1;
+  cursor: col-resize;
+  background: linear-gradient(var(--lake), var(--lake)) center / 2px 100% no-repeat;
+}
+
+.waveform ::part(cursor) {
+  border-radius: 1px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

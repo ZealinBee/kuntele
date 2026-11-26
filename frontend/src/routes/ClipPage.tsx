@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowLeft, FileQuestion, RotateCcw, Trash2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
@@ -30,15 +30,15 @@ import {
   useRetryImport,
   useUpdateClip,
   type ClipDetail,
-  type Sentence,
   type StudyStatus,
 } from '@/features/library/api'
 import { sourceLabel, STUDY_STATUS_LABELS } from '@/features/library/ClipCard'
 import { DifficultyRating } from '@/features/library/DifficultyRating'
 import { ImportProgress } from '@/features/library/ImportProgress'
+import { ClipWorkspace } from '@/features/player/ClipWorkspace'
+import { PlayerProvider } from '@/features/player/PlayerContext'
 import { ApiError } from '@/lib/api'
 import { formatDuration, parseTags } from '@/lib/format'
-import { cn } from '@/lib/utils'
 
 function BackLink() {
   return (
@@ -140,75 +140,6 @@ function ClipSettings({ clip }: { clip: ClipDetail }) {
         />
       </div>
     </div>
-  )
-}
-
-/** Audio plus transcript. Clicking a sentence plays just that sentence. */
-function Transcript({ clip }: { clip: ClipDetail }) {
-  const audio = useRef<HTMLAudioElement>(null)
-  const [activeId, setActiveId] = useState<number | null>(null)
-  // When a single sentence is playing, playback stops at this time.
-  const stopAt = useRef<number | null>(null)
-
-  const playSentence = (sentence: Sentence) => {
-    const element = audio.current
-    if (!element) return
-    element.currentTime = sentence.start_s
-    stopAt.current = sentence.end_s
-    void element.play()
-  }
-
-  const onTimeUpdate = () => {
-    const element = audio.current
-    if (!element) return
-    const time = element.currentTime
-    if (stopAt.current !== null && time >= stopAt.current) {
-      element.pause()
-      stopAt.current = null
-    }
-    const current = clip.sentences.find((s) => time >= s.start_s && time < s.end_s)
-    setActiveId(current?.id ?? null)
-  }
-
-  return (
-    <section>
-      <audio
-        ref={audio}
-        controls
-        preload="metadata"
-        src={`/api/clips/${clip.id}/audio`}
-        onTimeUpdate={onTimeUpdate}
-        // Dragging the native scrubber cancels "stop at the end of the sentence".
-        onSeeking={() => {
-          const element = audio.current
-          if (element && stopAt.current !== null && element.currentTime > stopAt.current) {
-            stopAt.current = null
-          }
-        }}
-        className="mb-8 w-full"
-      />
-      <ol className="grid gap-1">
-        {clip.sentences.map((sentence) => (
-          <li key={sentence.id}>
-            <button
-              type="button"
-              onClick={() => playSentence(sentence)}
-              className={cn(
-                'hover:bg-accent/60 grid w-full grid-cols-[3.5rem_minmax(0,1fr)] items-baseline gap-3 rounded-lg px-3 py-1.5 text-left transition-colors duration-200',
-                activeId === sentence.id && 'bg-lake-soft/60',
-              )}
-            >
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {formatDuration(sentence.start_s)}
-              </span>
-              <span className="transcript" lang="fi">
-                {sentence.text}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
-    </section>
   )
 }
 
@@ -358,7 +289,10 @@ export function ClipPage() {
       {data.status === 'ready' && (
         <div className="grid gap-10">
           <ClipSettings key={data.tags.join(',')} clip={data} />
-          <Transcript clip={data} />
+          {/* The key gives each clip its own player. */}
+          <PlayerProvider key={data.id} src={`/api/clips/${data.id}/audio`}>
+            <ClipWorkspace clip={data} />
+          </PlayerProvider>
         </div>
       )}
     </>

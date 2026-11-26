@@ -12,7 +12,7 @@ Built milestone by milestone. Done so far:
 
 - [x] 1. Scaffolding, database models and migrations, design tokens, theme, app shell
 - [x] 2. Import pipeline, transcription, library
-- [ ] 3. Player with waveform, transcript editor
+- [x] 3. Player with waveform, transcript editor
 - [ ] 4. Dictation mode with Finnish-aware diff
 - [ ] 5. Claude explanations, Voikko lemmas, vocabulary
 - [ ] 6. The 5-step listening cycle
@@ -58,8 +58,8 @@ cd backend && uv run python -c "from huggingface_hub import snapshot_download; s
 ```
 
 Set `WHISPER_MODEL` to `large-v3-turbo`, `medium` or `small` for faster but
-less accurate transcription. On an M1 Pro, `large-v3` transcribes roughly
-twice as fast as real time once the model is loaded.
+less accurate transcription. As a rough guide, on an M1 Pro a 19-second clip
+took about 10 seconds with `large-v3`, including loading the model.
 
 ## Setup
 
@@ -130,3 +130,9 @@ scripts/dev.sh  Runs backend and frontend together
   Listening log, Vocabulary, Settings.
 - In the library: `n` imports a clip, `/` focuses the search box. You can also
   drop a file anywhere on the page.
+- On a clip: `space` plays or pauses, `←` `→` skip 2 seconds, `↑` `↓` move
+  between sentences, `r` replays the sentence, `l` repeats it, `[` `]` change
+  speed, `e` opens the transcript editor.
+- In the transcript editor: `↑` `↓` select a sentence, `enter` edits its text,
+  `shift+←/→` move its start, `alt+←/→` move its end, `s` splits it, `m` merges
+  it with the next.

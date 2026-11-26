@@ -191,3 +191,51 @@ export function useRetryImport() {
     onSuccess: refresh,
   })
 }
+
+// --- Transcript editing ------------------------------------------------------
+// Each of these returns the whole clip, which replaces the cached copy.
+
+function useTranscriptMutation<TVariables>(
+  clipId: number,
+  request: (variables: TVariables) => Promise<ClipDetail>,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: request,
+    onSuccess: (clip) => {
+      queryClient.setQueryData(keys.detail(clipId), clip)
+      // Sentence counts and speech rate on the library cards may have changed.
+      void queryClient.invalidateQueries({ queryKey: ['clips', 'list'] })
+    },
+  })
+}
+
+export interface SentenceUpdate {
+  sentenceId: number
+  text?: string
+  start_s?: number
+  end_s?: number
+}
+
+/** Correct a sentence's text and/or move its start and end. */
+export function useUpdateSentence(clipId: number) {
+  return useTranscriptMutation(clipId, ({ sentenceId, ...changes }: SentenceUpdate) =>
+    apiPatch<ClipDetail>(`/sentences/${sentenceId}`, changes),
+  )
+}
+
+/** Join a sentence with the one after it. */
+export function useMergeSentence(clipId: number) {
+  return useTranscriptMutation(clipId, (sentenceId: number) =>
+    apiPost<ClipDetail>(`/sentences/${sentenceId}/merge-next`),
+  )
+}
+
+/** Split a sentence in two; `wordIndex` is the first word of the second part. */
+export function useSplitSentence(clipId: number) {
+  return useTranscriptMutation(
+    clipId,
+    ({ sentenceId, wordIndex }: { sentenceId: number; wordIndex: number }) =>
+      apiPost<ClipDetail>(`/sentences/${sentenceId}/split`, { word_index: wordIndex }),
+  )
+}

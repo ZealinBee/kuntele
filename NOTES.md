@@ -122,3 +122,42 @@ A running log of choices made while building, and why. Newest milestone last.
 - **Tags are lowercased** so "Uutiset" and "uutiset" are the same tag.
 - **The clip page uses the browser's built-in audio player for now.** The
   waveform player and transcript editor replace it in milestone 3.
+
+## Milestone 3: player and transcript editor
+
+- **The audio engine is separate from the waveform**
+  (`frontend/src/features/player/engine.ts`). It wraps one `<audio>` element
+  and adds what a listening trainer needs: time updated every animation frame,
+  playing one stretch and stopping or looping at its end, and speed. The
+  waveform (wavesurfer.js) only draws and seeks. Dictation and review can
+  therefore reuse the engine without a waveform.
+- **Reading the player's time does not re-render the page.** Components
+  subscribe to one value with `usePlayerState(selector)`; only the active
+  sentence and the active word re-render as audio plays.
+- **Playing "one sentence" adds 50 ms before and 120 ms after** so no syllable
+  is clipped. The editor plays the exact stretch instead (`exact: true`), since
+  there the point is to hear where the boundary falls.
+- **Between two sentences, the earlier one stays current.** A pause belongs to
+  the sentence before it.
+- **Editing text keeps word timings** (`backend/app/finnish/realign.py`): the
+  old and new words are aligned, unchanged words keep their times, and changed
+  or added words share the time of the words they replace. Karaoke
+  highlighting therefore still works after a correction.
+- **Moving a boundary does not move word times**; words are only clamped to
+  stay inside the sentence.
+- **Boundaries may overlap a neighbour slightly.** Pulling an edge outward to
+  rescue a clipped syllable is more useful than forbidding overlap.
+- **Merge keeps the first sentence's id; split keeps it for the first half.**
+  As agreed, the review card stays with that sentence and is reset. A "hard"
+  flag on the second sentence of a merge moves to the merged sentence.
+- **Every edit endpoint returns the whole clip**, which replaces the cached
+  copy. Merges and splits change several sentences, so this is simpler than
+  patching the cache.
+- **After a nudge, the audio next to that boundary plays** (1.2 s), so each
+  adjustment is heard immediately.
+- **Space always means play/pause** on a clip, even when a button has focus.
+  Enter still activates the focused button.
+- **shadcn's CLI quirk:** `npx shadcn add` writes `import { cn } from "cn"` and
+  installs a stray `cn` package (it does not resolve the `@/lib/utils` alias
+  with TypeScript 7). After adding a component, change the import to
+  `@/lib/utils` and run `npm uninstall cn`.

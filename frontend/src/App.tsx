@@ -10,6 +10,7 @@ import { ThemeProvider } from '@/lib/theme'
 import { NotFoundPage } from '@/routes/NotFoundPage'
 import { ClipPage } from '@/routes/ClipPage'
 import { DashboardPage } from '@/routes/DashboardPage'
+import { ErrorPage } from '@/routes/ErrorPage'
 import { LibraryPage } from '@/routes/LibraryPage'
 import { ListeningLogPage, ReviewPage, VocabularyPage } from '@/routes/PlaceholderPages'
 import { SettingsPage } from '@/routes/SettingsPage'
@@ -29,6 +30,7 @@ const queryClient = new QueryClient({
 const router = createBrowserRouter([
   {
     element: <AppShell />,
+    errorElement: <ErrorPage />,
     children: [
       { path: '/', element: <DashboardPage /> },
       { path: '/library', element: <LibraryPage /> },
