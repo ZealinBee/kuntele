@@ -211,3 +211,40 @@ network), with about 200 test cases.
   macOS Option+L types "¬" rather than "l".
 - **Speed keys changed from `[` `]` to `,` `.`** because brackets need a
   modifier on Finnish keyboards.
+
+## Milestone 5: Claude, Voikko and vocabulary
+
+- **Voikko is not installed on the development machine.** Homebrew cannot
+  build libvoikko on macOS 14 (a dependency fails to compile). The Voikko code
+  path is therefore covered by tests with a stand-in lemmatizer but has not
+  been run against the real library. Everything degrades as designed: the
+  Settings page reports Voikko as missing, and Claude supplies lemmas.
+- **Claude is called through one function**, `AIClient.complete_json`
+  (`backend/app/ai/client.py`), which always asks for JSON matching a schema
+  (structured outputs). Prompts are in `ai/tasks.py`, caching in `ai/cache.py`.
+- **Model and effort:** `claude-haiku-5-5` at `effort: "low"`. These are
+  small, well-defined tasks.
+- **The cache key** is a hash of the task kind, the model, a prompt version
+  and the inputs. Changing a prompt means bumping its `VERSION` constant so
+  old answers are not reused.
+- **Glosses are contextual:** the word is explained as used in its sentence,
+  so the cache key includes the sentence.
+- **Which lemma is shown:** Voikko's when it gives exactly one; otherwise
+  Claude's, which knows the context and handles colloquial forms.
+- **The equivalence judge is rationed.** Claude is only asked about word pairs
+  that look alike (similarity of 0.5 or more), at most three per attempt, and
+  never for pairs the rules already settled. A failed request counts as "not
+  equivalent" so a network problem cannot block a dictation.
+- **With real lemmas, "same lemma" outranks spelling slips.** "kauppaan" /
+  "kaupan" is a wrong ending (both are forms of kauppa), although it also
+  looks like a length error; "kauppaan" / "kaupaan" stays a length error
+  because "kaupaan" is not a word.
+- **AI features switch off cleanly without a key:** lookups return what
+  Voikko knows, "Why?" answers with a message saying which key to add, and
+  dictation uses the rules alone.
+- **Tests never call Claude.** The test client replaces the AI client and the
+  lemmatizer with `None` unless a test installs a fake.
+- **A vocabulary entry keeps a snapshot** of its sentence and timing, so it
+  survives transcript edits, and survives deletion of the clip (without audio).
+- **Clicking a word looks it up; clicking a sentence's time plays it.**
+  Before this milestone the whole row played the sentence.

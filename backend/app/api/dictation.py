@@ -8,12 +8,18 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, delete
 
+from app.ai import tasks
+from app.ai.client import AIError
 from app.api.sentences import get_sentence_or_404
-from app.deps import CurrentUser, SessionDep
+from app.deps import AIClientDep, CurrentUser, LemmatizerDep, SessionDep
 from app.finnish.dictation import ERROR
 from app.models import AttemptError, DictationAttempt, User
 from app.models.enums import AttemptContext
-from app.services.dictation import passing_threshold, record_attempt
+from app.services.dictation import (
+    make_equivalence_judge,
+    passing_threshold,
+    record_attempt,
+)
 
 router = APIRouter(prefix="/dictation", tags=["dictation"])
 
@@ -88,7 +94,13 @@ def get_attempt_or_404(session: Session, user: User, attempt_id: int) -> Dictati
 
 
 @router.post("/check", response_model=AttemptRead, status_code=status.HTTP_201_CREATED)
-def check_answer(request: CheckRequest, user: CurrentUser, session: SessionDep) -> AttemptRead:
+def check_answer(
+    request: CheckRequest,
+    user: CurrentUser,
+    session: SessionDep,
+    ai: AIClientDep,
+    lemmatizer: LemmatizerDep,
+) -> AttemptRead:
     sentence, _clip = get_sentence_or_404(session, user, request.sentence_id)
     attempt, _result = record_attempt(
         session,
@@ -100,8 +112,50 @@ def check_answer(request: CheckRequest, user: CurrentUser, session: SessionDep) 
         replay_count=request.replay_count,
         playback_speed=request.playback_speed,
         duration_s=request.duration_s,
+        # Both are optional refinements; the rules work without them.
+        lemmatize=lemmatizer.lemmas if lemmatizer else None,
+        judge_equivalent=make_equivalence_judge(session, ai) if ai else None,
     )
     return attempt_to_read(session, attempt)
+
+
+class Reduction(BaseModel):
+    spoken: str
+    written: str
+    note: str
+
+
+class EndingNote(BaseModel):
+    word: str
+    explanation: str
+
+
+class Explanation(BaseModel):
+    """Claude's answer to "why did I get this wrong?"."""
+
+    written_finnish: str
+    reductions: list[Reduction]
+    endings: list[EndingNote]
+    listening_tip: str
+    english: str
+
+
+@router.post("/attempts/{attempt_id}/explain", response_model=Explanation)
+def explain_attempt(
+    attempt_id: int, user: CurrentUser, session: SessionDep, ai: AIClientDep
+) -> dict[str, Any]:
+    attempt = get_attempt_or_404(session, user, attempt_id)
+    if ai is None:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Explanations need an Anthropic API key. Add ANTHROPIC_API_KEY to .env.",
+        )
+    try:
+        return tasks.explain_attempt(
+            session, ai, attempt.reference_text, attempt.answer_text, attempt.diff
+        )
+    except AIError as failure:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(failure)) from failure
 
 
 @router.post("/attempts/{attempt_id}/discard", response_model=AttemptRead)

@@ -5,8 +5,10 @@ from typing import Annotated
 from fastapi import Depends
 from sqlmodel import Session, select
 
+from app.ai.client import AIClient, get_ai_client
 from app.config import Settings, get_settings
 from app.db import get_session
+from app.finnish.lemmas import Lemmatizer, get_lemmatizer
 from app.models import User, UserSettings
 
 
@@ -46,3 +48,6 @@ def get_current_user(
 SessionDep = Annotated[Session, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
+# Both are None when unavailable (no API key; Voikko not installed).
+AIClientDep = Annotated[AIClient | None, Depends(get_ai_client)]
+LemmatizerDep = Annotated[Lemmatizer | None, Depends(get_lemmatizer)]

@@ -4,6 +4,9 @@ from typing import Any
 
 from sqlmodel import Session
 
+from app.ai import tasks
+from app.ai.client import AIClient, AIError
+from app.finnish.align import similarity
 from app.finnish.dictation import (
     DictationResult,
     EquivalenceJudge,
@@ -68,3 +71,32 @@ def record_attempt(
     session.commit()
     session.refresh(attempt)
     return attempt, result
+
+
+# Asking Claude costs money, so the judge is only consulted for plausible pairs.
+MIN_SIMILARITY_TO_ASK = 0.5
+MAX_QUESTIONS_PER_ATTEMPT = 3
+
+
+def make_equivalence_judge(session: Session, ai: AIClient) -> EquivalenceJudge:
+    """A judge for spoken/written variants that the built-in table does not know.
+
+    It only asks Claude about pairs that look alike (variants of one word share
+    most of their letters), at most a few times per attempt, and it treats any
+    failure as "not equivalent" so a network problem never blocks a dictation.
+    """
+    asked = 0
+
+    def judge(reference: str, answer: str) -> bool:
+        nonlocal asked
+        if asked >= MAX_QUESTIONS_PER_ATTEMPT:
+            return False
+        if similarity(reference, answer) < MIN_SIMILARITY_TO_ASK:
+            return False
+        asked += 1
+        try:
+            return tasks.judge_equivalent(session, ai, reference, answer)
+        except AIError:
+            return False
+
+    return judge

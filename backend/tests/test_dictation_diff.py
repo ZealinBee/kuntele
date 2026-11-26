@@ -211,6 +211,20 @@ def test_a_lemmatizer_recognizes_endings_the_stem_rule_cannot() -> None:
     assert classify_pair("kadun", "kato", lemmatize=lemmatize)[1] == ["wrong_word"]
 
 
+def test_with_lemmas_a_real_other_form_is_a_wrong_ending_not_a_length_slip() -> None:
+    lemmas = {"kauppaan": {"kauppa"}, "kaupan": {"kauppa"}, "tuuli": {"tuuli"}, "tuli": {"tuli"}}
+
+    def lemmatize(word: str) -> set[str]:
+        return lemmas.get(word, {word})
+
+    # "kaupan" is the genitive of the same word: the ending is what is wrong.
+    assert classify_pair("kauppaan", "kaupan", lemmatize=lemmatize)[1] == ["wrong_ending"]
+    # "kaupaan" is not a word at all: that is a spelling slip.
+    assert classify_pair("kauppaan", "kaupaan", lemmatize=lemmatize)[1] == ["consonant_length"]
+    # "tuuli" and "tuli" are different words that differ only in length.
+    assert classify_pair("tuuli", "tuli", lemmatize=lemmatize)[1] == ["vowel_length"]
+
+
 # --- Numbers -----------------------------------------------------------------
 
 

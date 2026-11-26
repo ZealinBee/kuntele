@@ -14,7 +14,7 @@ Built milestone by milestone. Done so far:
 - [x] 2. Import pipeline, transcription, library
 - [x] 3. Player with waveform, transcript editor
 - [x] 4. Dictation mode with Finnish-aware diff
-- [ ] 5. Claude explanations, Voikko lemmas, vocabulary
+- [x] 5. Claude explanations, Voikko lemmas, vocabulary
 - [ ] 6. The 5-step listening cycle
 - [ ] 7. Spaced-repetition review
 - [ ] 8. Dashboard, listening log, Anki export, settings
@@ -61,6 +61,39 @@ Set `WHISPER_MODEL` to `large-v3-turbo`, `medium` or `small` for faster but
 less accurate transcription. As a rough guide, on an M1 Pro a 19-second clip
 took about 10 seconds with `large-v3`, including loading the model.
 
+### Voikko (optional)
+
+Voikko gives the dictionary form of Finnish words. With it, the dictation
+check can tell "right word, wrong ending" exactly, and word lookups show a
+dictionary form even without Claude. Without it the app still works: endings
+are judged by a simpler rule, and Claude supplies dictionary forms.
+
+It needs the native library and a Finnish dictionary:
+
+```sh
+# macOS (a macOS version that Homebrew still supports)
+brew install libvoikko
+
+# Debian / Ubuntu
+sudo apt install libvoikko1 voikko-fi
+```
+
+On older macOS versions Homebrew has to compile libvoikko from source, which
+can fail (it does on macOS 14). MacPorts (`port install libvoikko`) is an
+alternative there.
+
+Kuuntele finds Voikko by itself in the usual places. If yours is elsewhere,
+set `VOIKKO_LIBRARY_PATH` and `VOIKKO_DICTIONARY_PATH` in `.env`. The Settings
+page shows whether it was found.
+
+### Claude
+
+With `ANTHROPIC_API_KEY` set, Claude provides three things: a short gloss when
+you click a word, the "Why?" explanation after a dictation, and a second
+opinion on spoken/written word pairs that the built-in table does not know.
+Every answer is stored in the database, so the same question is never paid for
+twice. `CLAUDE_MODEL` defaults to the lightest model, `claude-haiku-5-5`.
+
 ## Setup
 
 ```sh
@@ -103,6 +136,7 @@ backend/
     models/         Database tables (SQLModel)
     services/       Multi-step operations, such as the import pipeline
     transcription/  Whisper providers behind one interface
+    ai/             Claude client, prompts and the response cache
     media/          ffmpeg and yt-dlp wrappers
     finnish/        Finnish language logic (sentence segmentation, ...)
     jobs/           Background job queue behind an interface
@@ -136,8 +170,8 @@ scripts/dev.sh  Runs backend and frontend together
 - In dictation, while typing: `enter` checks, `shift+enter` replays the
   sentence, `alt+←` goes back 2 seconds, `alt+l` repeats, `alt+,` `alt+.` change
   speed, `alt+h` gives the next hint, `alt+↑` `alt+↓` change sentence. On the
-  result: `enter` next, `space` hear it again, `r` try again, `w` the
-  transcript is wrong.
+  result: `enter` next, `space` hear it again, `r` try again, `y` asks why,
+  `w` the transcript is wrong.
 - In the transcript editor: `↑` `↓` select a sentence, `enter` edits its text,
   `shift+←/→` move its start, `alt+←/→` move its end, `s` splits it, `m` merges
   it with the next.

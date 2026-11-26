@@ -48,6 +48,11 @@ class Settings(BaseSettings):
     # The lightest current model keeps costs low; every response is cached.
     claude_model: str = "claude-haiku-5-5"
 
+    # --- Finnish morphology (optional) -------------------------------------
+    # Only needed when Voikko is installed somewhere unusual.
+    voikko_library_path: str = ""
+    voikko_dictionary_path: str = ""
+
     # --- Web ---------------------------------------------------------------
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 

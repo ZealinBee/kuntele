@@ -9,8 +9,10 @@ from sqlalchemy import Engine
 from sqlmodel import Session, SQLModel
 
 import app.models  # noqa: F401  (registers every table)
+from app.ai.client import get_ai_client
 from app.config import Settings, get_settings
 from app.db import get_session, make_engine
+from app.finnish.lemmas import get_lemmatizer
 from app.main import create_app
 
 
@@ -43,5 +45,8 @@ def client(engine: Engine, settings: Settings) -> Iterator[TestClient]:
     app = create_app()
     app.dependency_overrides[get_session] = override_session
     app.dependency_overrides[get_settings] = lambda: settings
+    # Tests must never call the real Claude API or depend on Voikko being installed.
+    app.dependency_overrides[get_ai_client] = lambda: None
+    app.dependency_overrides[get_lemmatizer] = lambda: None
     # No `with` block: the lifespan (which touches the real database) is skipped.
     yield TestClient(app)

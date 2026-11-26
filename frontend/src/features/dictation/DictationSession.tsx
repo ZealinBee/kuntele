@@ -1,4 +1,4 @@
-import { ArrowRight, FilePenLine, Lightbulb, RotateCcw, X } from 'lucide-react'
+import { ArrowRight, FilePenLine, Lightbulb, MessageCircleQuestion, RotateCcw, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -14,11 +14,13 @@ import { useShortcut } from '@/lib/shortcuts'
 import {
   useCheckDictation,
   useDiscardAttempt,
+  useExplainAttempt,
   type Attempt,
   type AttemptContext,
 } from './api'
 import { DictationSummary } from './DictationSummary'
 import { DiffView } from './DiffView'
+import { ExplanationPanel } from './ExplanationPanel'
 import { canGiveMoreHints, hintDisplay, hintWords, nextHint, NO_HINTS } from './hints'
 import { SentenceAudio } from './SentenceAudio'
 
@@ -68,6 +70,7 @@ export function DictationSession({
   const player = usePlayer()
   const check = useCheckDictation()
   const discard = useDiscardAttempt()
+  const explain = useExplainAttempt()
   const updateSentence = useUpdateSentence(clip.id)
 
   // The list can be restarted with only the missed sentences.
@@ -107,6 +110,7 @@ export function DictationSession({
     setResult(null)
     setFixing(null)
     setLooping(false)
+    explain.reset()
     plays.current = 0
   }
 
@@ -188,7 +192,14 @@ export function DictationSession({
   const retry = () => {
     setAnswer('')
     setResult(null)
+    explain.reset()
     playSentence()
+  }
+
+  /** "Why?": ask Claude to explain the mistakes. Asked once per result. */
+  const hasErrors = result !== null && result.words.some((word) => word.kind === 'error')
+  const askWhy = () => {
+    if (result && hasErrors && explain.isIdle) explain.mutate(result.id)
   }
 
   /** "The transcript is wrong": this attempt should not count; let me fix the text. */
@@ -252,6 +263,11 @@ export function DictationSession({
   useShortcut('space', () => playSentence(), { ...whileReading, description: 'Hear it again' })
   useShortcut('r', retry, { ...whileReading, description: 'Try the sentence again' })
   useShortcut('w', startFixing, { ...whileReading, description: 'The transcript is wrong' })
+  useShortcut('y', askWhy, {
+    ...whileReading,
+    enabled: whileReading.enabled && hasErrors,
+    description: 'Why? Explain my mistakes',
+  })
 
   if (finished || !sentence) {
     return (
@@ -359,6 +375,9 @@ export function DictationSession({
               className="grid gap-6"
             >
               <DiffView attempt={result} />
+              {!explain.isIdle && (
+                <ExplanationPanel explanation={explain.data} error={explain.error} />
+              )}
               <div className="flex flex-wrap items-center gap-2">
                 <Button onClick={() => goTo(index + 1)}>
                   {index + 1 < sentences.length ? 'Next sentence' : 'Finish'}
@@ -372,6 +391,13 @@ export function DictationSession({
                   Try again
                   <Kbd>R</Kbd>
                 </Button>
+                {hasErrors && explain.isIdle && (
+                  <Button variant="outline" onClick={askWhy}>
+                    <MessageCircleQuestion />
+                    Why?
+                    <Kbd>Y</Kbd>
+                  </Button>
+                )}
                 <Button variant="ghost" className="ml-auto" onClick={startFixing}>
                   <FilePenLine />
                   The transcript is wrong

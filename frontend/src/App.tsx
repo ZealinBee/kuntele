@@ -13,8 +13,9 @@ import { DashboardPage } from '@/routes/DashboardPage'
 import { DictationPage } from '@/routes/DictationPage'
 import { ErrorPage } from '@/routes/ErrorPage'
 import { LibraryPage } from '@/routes/LibraryPage'
-import { ListeningLogPage, ReviewPage, VocabularyPage } from '@/routes/PlaceholderPages'
+import { ListeningLogPage, ReviewPage } from '@/routes/PlaceholderPages'
 import { SettingsPage } from '@/routes/SettingsPage'
+import { VocabularyPage } from '@/routes/VocabularyPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {

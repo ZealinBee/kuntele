@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from app import __version__
 from app.deps import SessionDep, SettingsDep
+from app.finnish.lemmas import get_lemmatizer
 
 router = APIRouter(tags=["system"])
 
@@ -41,15 +42,7 @@ def _module_available(name: str) -> bool:
 
 def voikko_available() -> bool:
     """True when both the Voikko library and a Finnish dictionary can be loaded."""
-    if not _module_available("libvoikko"):
-        return False
-    try:
-        import libvoikko
-
-        libvoikko.Voikko("fi").terminate()
-    except Exception:
-        return False
-    return True
+    return get_lemmatizer() is not None
 
 
 @router.get("/health", response_model=Health)

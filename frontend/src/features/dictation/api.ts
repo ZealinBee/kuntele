@@ -85,3 +85,23 @@ export function useDiscardAttempt() {
       apiPost<Attempt>(`/dictation/attempts/${attemptId}/discard`),
   })
 }
+
+/** Claude's answer to "why did I get this wrong?". */
+export interface Explanation {
+  /** The sentence in standard written Finnish. */
+  written_finnish: string
+  /** Spoken-language reductions in the sentence. */
+  reductions: { spoken: string; written: string; note: string }[]
+  /** What the endings I missed mean. */
+  endings: { word: string; explanation: string }[]
+  listening_tip: string
+  english: string
+}
+
+/** Ask for an explanation of an attempt. The server caches the answer. */
+export function useExplainAttempt() {
+  return useMutation({
+    mutationFn: (attemptId: number) =>
+      apiPost<Explanation>(`/dictation/attempts/${attemptId}/explain`),
+  })
+}

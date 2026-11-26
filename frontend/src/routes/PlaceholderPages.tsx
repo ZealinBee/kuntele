@@ -3,7 +3,7 @@
  * designed empty state, which is what it will show before there is any data.
  */
 
-import { BookMarked, Headphones, Repeat2 } from 'lucide-react'
+import { Headphones, Repeat2 } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { EmptyState } from '@/components/EmptyState'
@@ -44,23 +44,6 @@ export function ListeningLogPage() {
         icon={Headphones}
         title="No listening logged"
         description="Time a session or add minutes by hand. The dashboard compares this extensive listening with the intensive work you do here."
-      />
-    </>
-  )
-}
-
-export function VocabularyPage() {
-  return (
-    <>
-      <PageHeader
-        eyebrow="Sanasto"
-        title="Vocabulary"
-        description="Words you saved from transcripts, each with the sentence it came from."
-      />
-      <EmptyState
-        icon={BookMarked}
-        title="No saved words yet"
-        description="Click any word in a transcript to see its dictionary form and a short gloss, then save it here."
       />
     </>
   )

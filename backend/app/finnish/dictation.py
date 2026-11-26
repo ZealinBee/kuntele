@@ -149,20 +149,22 @@ def classify_pair(
     if are_equivalent(reference, answer):
         return EQUIVALENT, [], NOTE_REGISTER
 
+    # With real lemmas: two forms of the same word differ in their ending, even
+    # when the difference also looks like a length slip ("kauppaan" / "kaupan").
+    same_lemma = lemmatize is not None and bool(lemmatize(reference) & lemmatize(answer))
+    if same_lemma:
+        return ERROR, [ErrorCategory.WRONG_ENDING], None
+
     spelling = _spelling_categories(reference, answer)
     if spelling:
         return ERROR, spelling, None
-
-    if lemmatize is not None:
-        same_word = bool(lemmatize(reference) & lemmatize(answer))
-    else:
-        same_word = _shares_stem(reference, answer)
 
     # The built-in table is small; ask the judge before calling it an error.
     if judge_equivalent is not None and judge_equivalent(reference, answer):
         return EQUIVALENT, [], NOTE_REGISTER
 
-    if same_word:
+    # Without a lemmatizer, fall back to comparing how the words begin.
+    if lemmatize is None and _shares_stem(reference, answer):
         return ERROR, [ErrorCategory.WRONG_ENDING], None
     return ERROR, [ErrorCategory.WRONG_WORD], None
 
