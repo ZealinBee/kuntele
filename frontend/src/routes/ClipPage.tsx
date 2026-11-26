@@ -32,6 +32,7 @@ import {
   type ClipDetail,
   type StudyStatus,
 } from '@/features/library/api'
+import { CycleBanner } from '@/features/cycle/CycleBanner'
 import { sourceLabel, STUDY_STATUS_LABELS } from '@/features/library/ClipCard'
 import { DifficultyRating } from '@/features/library/DifficultyRating'
 import { ImportProgress } from '@/features/library/ImportProgress'
@@ -288,6 +289,7 @@ export function ClipPage() {
       {data.status === 'failed' && <FailedImport clip={data} />}
       {data.status === 'ready' && (
         <div className="grid gap-10">
+          <CycleBanner clipId={data.id} />
           <ClipSettings key={data.tags.join(',')} clip={data} />
           {/* The key gives each clip its own player. */}
           <PlayerProvider key={data.id} src={`/api/clips/${data.id}/audio`}>

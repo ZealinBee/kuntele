@@ -248,3 +248,30 @@ network), with about 200 test cases.
   survives transcript edits, and survives deletion of the clip (without audio).
 - **Clicking a word looks it up; clicking a sentence's time plays it.**
   Before this milestone the whole row played the sentence.
+
+## Milestone 6: the listening cycle
+
+- **A session is one pass through the five steps for a clip.** It stores the
+  current step, the gist, the flags and the active time. A clip has at most
+  one unfinished session; opening the cycle resumes it. "Start over" deletes
+  it and begins again. A finished clip can be worked through again.
+- **Steps can be revisited** from the stepper, back to any step already
+  reached. Moving forward happens with "Continue".
+- **No text before step 3.** Steps 1, 2 and 5 show only the waveform. Flagged
+  sentences are tinted on it in steps 2 and 3, not in the final listen.
+- **Flags can be added in Reveal too** (stored with source "manual"), which is
+  how "add more sentences to dictate" works. Dictation offers the flagged
+  sentences, or all of them.
+- **A resumed session skips sentences already dictated** in that session.
+- **Intensive time** is measured in the browser: a second counts when the tab
+  is visible and either audio is playing or there was a key press or pointer
+  movement in the last minute. It is reported every 20 seconds and added to
+  one `listening_logs` row per day and clip (kind "intensive"). One report is
+  capped at five minutes, in case a sleeping laptop reports a huge number.
+- **Dictation outside the cycle** (free practice, review) adds its own
+  duration to the same daily row. Inside the cycle it does not, because the
+  session already counts that time.
+- **Completing a cycle marks the clip "Completed"**; starting one marks a new
+  clip "In progress".
+- **The player's keys live in one hook** (`usePlayerControls`), shared by the
+  clip page and the cycle, so they cannot drift apart.

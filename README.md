@@ -15,7 +15,7 @@ Built milestone by milestone. Done so far:
 - [x] 3. Player with waveform, transcript editor
 - [x] 4. Dictation mode with Finnish-aware diff
 - [x] 5. Claude explanations, Voikko lemmas, vocabulary
-- [ ] 6. The 5-step listening cycle
+- [x] 6. The 5-step listening cycle
 - [ ] 7. Spaced-repetition review
 - [ ] 8. Dashboard, listening log, Anki export, settings
 - [ ] 9. Polish
@@ -167,6 +167,9 @@ scripts/dev.sh  Runs backend and frontend together
 - On a clip: `space` plays or pauses, `←` `→` skip 2 seconds, `↑` `↓` move
   between sentences, `r` replays the sentence, `l` repeats it, `,` `.` change
   speed, `e` opens the transcript editor, `d` starts dictation.
+- On a clip, `c` starts or resumes the listening cycle. In the cycle: the
+  player keys above, `f` flags the current sentence as hard, `enter` continues
+  to the next step, `1` to `5` rate comprehension at the end.
 - In dictation, while typing: `enter` checks, `shift+enter` replays the
   sentence, `alt+←` goes back 2 seconds, `alt+l` repeats, `alt+,` `alt+.` change
   speed, `alt+h` gives the next hint, `alt+↑` `alt+↓` change sentence. On the

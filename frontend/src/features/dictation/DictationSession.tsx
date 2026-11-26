@@ -53,6 +53,8 @@ interface DictationSessionProps {
   onExit: () => void
   /** Label for the button that ends the session, on the summary screen. */
   doneLabel?: string
+  /** Label for the button that leaves early. */
+  exitLabel?: string
 }
 
 /**
@@ -66,6 +68,7 @@ export function DictationSession({
   sessionId,
   onExit,
   doneLabel = 'Back to the clip',
+  exitLabel = 'Exit',
 }: DictationSessionProps) {
   const player = usePlayer()
   const check = useCheckDictation()
@@ -311,7 +314,7 @@ export function DictationSession({
         </div>
         <Button variant="ghost" size="sm" onClick={onExit}>
           <X />
-          Exit
+          {exitLabel}
         </Button>
       </header>
 

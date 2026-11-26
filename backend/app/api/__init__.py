@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api import clips, dictation, sentences, settings, system, vocabulary
+from app.api import clips, cycle, dictation, sentences, settings, system, vocabulary
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(system.router)
@@ -11,3 +11,4 @@ api_router.include_router(clips.router)
 api_router.include_router(sentences.router)
 api_router.include_router(dictation.router)
 api_router.include_router(vocabulary.router)
+api_router.include_router(cycle.router)

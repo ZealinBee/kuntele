@@ -9,6 +9,7 @@ import { ApiError } from '@/lib/api'
 import { ThemeProvider } from '@/lib/theme'
 import { NotFoundPage } from '@/routes/NotFoundPage'
 import { ClipPage } from '@/routes/ClipPage'
+import { CyclePage } from '@/routes/CyclePage'
 import { DashboardPage } from '@/routes/DashboardPage'
 import { DictationPage } from '@/routes/DictationPage'
 import { ErrorPage } from '@/routes/ErrorPage'
@@ -38,6 +39,7 @@ const router = createBrowserRouter([
       { path: '/library', element: <LibraryPage /> },
       { path: '/library/:clipId', element: <ClipPage /> },
       { path: '/library/:clipId/dictate', element: <DictationPage /> },
+      { path: '/library/:clipId/cycle', element: <CyclePage /> },
       { path: '/review', element: <ReviewPage /> },
       { path: '/listening', element: <ListeningLogPage /> },
       { path: '/vocabulary', element: <VocabularyPage /> },

@@ -11,16 +11,12 @@ import { TranscriptEditor } from '@/features/transcript/TranscriptEditor'
 import { TranscriptView } from '@/features/transcript/TranscriptView'
 import { useShortcut } from '@/lib/shortcuts'
 
-import { PLAYBACK_SPEEDS } from './engine'
 import { usePlayer, usePlayerState } from './PlayerContext'
 import { PlayerControls, ZOOM_LEVELS } from './PlayerControls'
-import { sentenceIndexAt } from './timing'
+import { usePlayerControls } from './usePlayerControls'
 import { Waveform } from './Waveform'
 
 const GROUP = 'Player'
-
-/** Going "back" within the first second of a sentence goes to the previous one instead. */
-const RESTART_THRESHOLD = 1
 
 /**
  * The working area of a clip: the waveform player on top (it stays in view
@@ -45,44 +41,11 @@ export function ClipWorkspace({ clip }: { clip: ClipDetail }) {
     if (defaultSpeed) player.setRate(defaultSpeed)
   }, [defaultSpeed, player])
 
-  const currentIndex = () => sentenceIndexAt(sentences, player.getState().time)
-
-  /** Move to another sentence, keeping "repeat" on if it was on. */
-  const goToSentence = (index: number) => {
-    const sentence = sentences[Math.min(Math.max(index, 0), sentences.length - 1)]
-    if (!sentence) return
-    if (player.getState().range?.loop) {
-      player.playRange(sentence.start_s, sentence.end_s, { loop: true })
-    } else {
-      player.clearRange()
-      player.seek(sentence.start_s)
-    }
-  }
-
-  const previousSentence = () => {
-    const index = currentIndex()
-    const current = sentences[index]
-    const intoSentence = current ? player.getState().time - current.start_s : 0
-    goToSentence(intoSentence > RESTART_THRESHOLD ? index : index - 1)
-  }
-  const nextSentence = () => goToSentence(currentIndex() + 1)
-
-  const replaySentence = () => {
-    const sentence = sentences[Math.max(currentIndex(), 0)]
-    if (sentence) player.playRange(sentence.start_s, sentence.end_s)
-  }
-
-  const toggleLoop = () => {
-    if (player.getState().range?.loop) return player.clearRange()
-    const sentence = sentences[Math.max(currentIndex(), 0)]
-    if (sentence) player.playRange(sentence.start_s, sentence.end_s, { loop: true })
-  }
-
-  const changeSpeed = (step: number) => {
-    const index = PLAYBACK_SPEEDS.indexOf(player.getState().rate as (typeof PLAYBACK_SPEEDS)[number])
-    const next = PLAYBACK_SPEEDS[Math.min(Math.max(index + step, 0), PLAYBACK_SPEEDS.length - 1)]
-    if (next) player.setRate(next)
-  }
+  // While editing, the arrow keys and "r" belong to the editor's selected sentence.
+  const { currentIndex, previousSentence, nextSentence, toggleLoop } = usePlayerControls(
+    sentences,
+    { sentenceKeys: !editing },
+  )
 
   const toggleEditing = () => {
     if (!editing) {
@@ -93,29 +56,10 @@ export function ClipWorkspace({ clip }: { clip: ClipDetail }) {
     setEditing(!editing)
   }
 
-  useShortcut('space', () => player.toggle(), { description: 'Play or pause', group: GROUP })
-  useShortcut('left', () => player.skip(-2), { description: 'Back 2 seconds', group: GROUP })
-  useShortcut('right', () => player.skip(2), { description: 'Forward 2 seconds', group: GROUP })
-  // Comma and full stop are plain keys on both Finnish and US keyboards.
-  useShortcut(',', () => changeSpeed(-1), { description: 'Slower', group: GROUP })
-  useShortcut('.', () => changeSpeed(1), { description: 'Faster', group: GROUP })
   useShortcut('e', toggleEditing, {
     description: editing ? 'Finish editing the transcript' : 'Edit the transcript',
     group: GROUP,
   })
-  // While editing, the arrow keys and "r" belong to the editor's selected sentence.
-  useShortcut('up', previousSentence, {
-    description: 'Previous sentence',
-    group: GROUP,
-    enabled: !editing,
-  })
-  useShortcut('down', nextSentence, { description: 'Next sentence', group: GROUP, enabled: !editing })
-  useShortcut('r', replaySentence, {
-    description: 'Replay the sentence',
-    group: GROUP,
-    enabled: !editing,
-  })
-  useShortcut('l', toggleLoop, { description: 'Repeat the sentence', group: GROUP })
   useShortcut('d', () => void navigate(`/library/${clip.id}/dictate`), {
     description: 'Dictate this clip',
     group: GROUP,

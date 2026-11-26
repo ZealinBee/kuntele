@@ -14,6 +14,8 @@ from app.finnish.dictation import (
     check_dictation,
 )
 from app.models import AttemptError, DictationAttempt, Sentence, UserSettings
+from app.models.enums import AttemptContext
+from app.services.listening import add_intensive_time
 
 
 def passing_threshold(session: Session, user_id: int) -> float:
@@ -68,6 +70,11 @@ def record_attempt(
                     position=word.reference_index,
                 )
             )
+    # Time spent on dictation is intensive listening. Inside a listening cycle
+    # the session already reports its own active time, so it is not added twice.
+    if context != AttemptContext.CYCLE and duration_s:
+        add_intensive_time(session, sentence.user_id, sentence.clip_id, duration_s)
+
     session.commit()
     session.refresh(attempt)
     return attempt, result
