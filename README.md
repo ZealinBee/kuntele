@@ -1,0 +1,97 @@
+# Kuuntele
+
+A personal Finnish listening and dictation trainer, built around an intensive
+listening cycle: gist listen → detail listen → reveal → dictate → final listen.
+
+It runs locally. The code is laid out so it can later be deployed as a
+multi-user web app without a rewrite (see `NOTES.md`).
+
+## Status
+
+Built milestone by milestone. Done so far:
+
+- [x] 1. Scaffolding, database models and migrations, design tokens, theme, app shell
+- [ ] 2. Import pipeline, transcription, library
+- [ ] 3. Player with waveform, transcript editor
+- [ ] 4. Dictation mode with Finnish-aware diff
+- [ ] 5. Claude explanations, Voikko lemmas, vocabulary
+- [ ] 6. The 5-step listening cycle
+- [ ] 7. Spaced-repetition review
+- [ ] 8. Dashboard, listening log, Anki export, settings
+- [ ] 9. Polish
+
+## Requirements
+
+| Tool | Why | Install (macOS) |
+|---|---|---|
+| Python 3.13 + [uv](https://docs.astral.sh/uv/) | Backend | `brew install uv` (uv fetches Python itself) |
+| Node 22+ | Frontend | `brew install node` |
+| ffmpeg | Audio extraction and normalization | `brew install ffmpeg` |
+| yt-dlp | Importing from links (Yle Areena, YouTube, …) | `brew install yt-dlp` |
+| libvoikko (optional) | Finnish dictionary forms of words | `brew install libvoikko` |
+
+The Settings page in the app shows which of these are installed and which API
+keys are configured.
+
+## Setup
+
+```sh
+cp .env.example .env     # then add your keys (all optional)
+make setup               # install backend and frontend dependencies
+make dev                 # migrate the database, start backend + frontend
+```
+
+Open <http://localhost:5173>. The API runs on <http://localhost:8000>
+(interactive docs at `/docs`).
+
+All data (the SQLite database, media files, models) lives in `./data`, which is
+not committed. Delete that folder to start from scratch.
+
+## Everyday commands
+
+```sh
+make dev                      # run everything
+make test                     # backend (pytest) and frontend (vitest) tests
+make lint                     # ruff, TypeScript, oxlint
+make format                   # auto-format the backend
+make migration m="add x"      # create a migration after changing a model
+make migrate                  # apply migrations
+```
+
+## Configuration
+
+Everything is configured through environment variables, read from `.env` at the
+repository root. See `.env.example` for the full list with explanations.
+
+API keys are only ever read by the backend. They are never sent to the browser;
+the Settings page shows only whether each one is configured.
+
+## Project layout
+
+```
+backend/
+  app/
+    api/        HTTP routes (all under /api)
+    models/     Database tables (SQLModel)
+    storage/    Media file storage behind an interface (local disk now)
+    config.py   All settings, from environment variables
+    db.py       Engine and sessions
+    deps.py     Shared FastAPI dependencies, including the current user
+  alembic/      Database migrations
+  tests/
+frontend/
+  src/
+    components/ Shared UI (ui/ holds the shadcn components)
+    features/   API hooks and logic, grouped by feature
+    lib/        Theme, shortcuts, API client, helpers
+    routes/     One file per page
+    index.css   Design tokens (colors, type, radii, shadows)
+scripts/dev.sh  Runs backend and frontend together
+```
+
+## Keyboard
+
+- `⌘K` opens the command palette.
+- `?` lists every shortcut that works on the current screen.
+- `g` then `d` / `l` / `r` / `e` / `v` / `s` jumps to Dashboard, Library, Review,
+  Listening log, Vocabulary, Settings.
