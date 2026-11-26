@@ -26,9 +26,12 @@ import { SentenceAudio } from './SentenceAudio'
 
 const GROUP = 'Dictation'
 
-// While typing, plain keys go into the answer, so these use modifiers.
+// While typing, plain keys go into the answer, so these use modifiers. The
+// exception is Tab, the key used most: it replays the sentence while the
+// cursor is in the answer box (Esc leaves the box, and Tab then moves the
+// focus as usual).
 const TYPING_KEYS = {
-  play: 'shift+enter',
+  play: 'tab',
   back: 'alt+left',
   loop: 'alt+l',
   slower: 'alt+,',
@@ -282,7 +285,9 @@ export function DictationSession({
   const whileTyping = { group: GROUP, enabled: typing, allowInInput: true }
   useShortcut(TYPING_KEYS.play, () => playSentence(), {
     ...whileTyping,
-    description: 'Play the sentence',
+    description: 'Play the sentence again (in the answer box)',
+    // Only while the cursor is in the answer box; elsewhere Tab moves the focus.
+    when: (event) => event.target === textarea.current,
   })
   useShortcut(TYPING_KEYS.back, backTwoSeconds, { ...whileTyping, description: 'Back 2 seconds' })
   useShortcut(TYPING_KEYS.loop, toggleLoop, { ...whileTyping, description: 'Repeat the sentence' })
@@ -494,10 +499,13 @@ export function DictationSession({
                 rows={3}
                 onChange={(event) => setAnswer(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.shiftKey) {
+                  // The answer is one line: Enter checks it, with or without Shift.
+                  if (event.key === 'Enter') {
                     event.preventDefault()
                     submit()
                   }
+                  // Esc leaves the box, which gives Tab back its normal job.
+                  if (event.key === 'Escape') event.currentTarget.blur()
                 }}
                 className="transcript resize-none"
               />
@@ -512,6 +520,8 @@ export function DictationSession({
                 <Button
                   variant="outline"
                   disabled={!canGiveMoreHints(hints, words.length)}
+                  // Keep the cursor in the answer box when this is clicked.
+                  onMouseDown={(event) => event.preventDefault()}
                   onClick={() => setHints((state) => nextHint(state, words.length))}
                 >
                   <Lightbulb />

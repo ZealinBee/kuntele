@@ -379,3 +379,15 @@ too long for one listening cycle.
   page. Grids that contain it use `grid-cols-1` for the same reason.
 - **Very long clips drop the lines between sentences** on the full-width
   waveform (more than one sentence per 12 px), since they would hide it.
+
+## Replay key in dictation (changed after first real use)
+
+- **Tab replays the sentence** while the cursor is in the answer box. It
+  replaced Shift+Enter: replay is the most used key in dictation and deserves
+  a single key that is never needed for typing.
+- **Tab is only taken over inside the answer box.** Esc leaves the box, and
+  Tab then moves the focus as usual, so keyboard navigation still works. The
+  shortcut registry gained a `when` condition for this.
+- **Clicking an audio control no longer takes the cursor out of the answer
+  box** (play, back, repeat, speed and hint keep the focus where it was).
+- **Enter checks the answer with or without Shift.**

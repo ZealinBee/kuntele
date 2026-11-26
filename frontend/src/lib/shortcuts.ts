@@ -26,6 +26,7 @@ interface RegisteredShortcut extends ShortcutInfo {
   id: number
   handler: (event: KeyboardEvent) => void
   allowInInput: boolean
+  when: (event: KeyboardEvent) => boolean
 }
 
 export interface ShortcutOptions {
@@ -34,6 +35,12 @@ export interface ShortcutOptions {
   enabled?: boolean
   /** Fire even while the user is typing in a text field. */
   allowInInput?: boolean
+  /**
+   * An extra condition on the key press itself. When it returns false the key
+   * keeps its normal meaning. Used for Tab, which should only be taken over
+   * while one particular field has the focus.
+   */
+  when?: (event: KeyboardEvent) => boolean
 }
 
 const SEQUENCE_TIMEOUT_MS = 1000
@@ -112,10 +119,15 @@ function isActivatable(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.closest('button, a[href], summary') !== null
 }
 
-function findShortcut(keys: string, typing: boolean): RegisteredShortcut | undefined {
+function findShortcut(
+  keys: string,
+  typing: boolean,
+  event: KeyboardEvent,
+): RegisteredShortcut | undefined {
   for (let index = registered.length - 1; index >= 0; index -= 1) {
     const shortcut = registered[index]
-    if (shortcut.keys === keys && (!typing || shortcut.allowInInput)) return shortcut
+    const allowed = !typing || shortcut.allowInInput
+    if (shortcut.keys === keys && allowed && shortcut.when(event)) return shortcut
   }
   return undefined
 }
@@ -138,7 +150,7 @@ function onKeyDown(event: KeyboardEvent) {
   if (pendingPrefix) {
     const sequence = `${pendingPrefix} ${combo}`
     clearPending()
-    const match = findShortcut(sequence, typing)
+    const match = findShortcut(sequence, typing, event)
     if (match) {
       event.preventDefault()
       match.handler(event)
@@ -146,7 +158,7 @@ function onKeyDown(event: KeyboardEvent) {
     }
   }
 
-  const match = findShortcut(combo, typing)
+  const match = findShortcut(combo, typing, event)
   if (match) {
     event.preventDefault()
     match.handler(event)
@@ -172,11 +184,13 @@ export function useShortcut(
   handler: (event: KeyboardEvent) => void,
   options: ShortcutOptions,
 ) {
-  const { description, group = 'General', enabled = true, allowInInput = false } = options
-  // Keep the latest handler without re-registering on every render.
+  const { description, group = 'General', enabled = true, allowInInput = false, when } = options
+  // Keep the latest handler and condition without re-registering on every render.
   const handlerRef = useRef(handler)
+  const whenRef = useRef(when)
   useEffect(() => {
     handlerRef.current = handler
+    whenRef.current = when
   })
 
   useEffect(() => {
@@ -190,6 +204,7 @@ export function useShortcut(
       group,
       allowInInput,
       handler: (event) => handlerRef.current(event),
+      when: (event) => whenRef.current?.(event) ?? true,
     })
     publish()
     return () => {
@@ -222,6 +237,7 @@ const KEY_LABELS: Record<string, string> = {
   up: '↑',
   down: '↓',
   esc: 'Esc',
+  tab: 'Tab',
   enter: '↵',
 }
 

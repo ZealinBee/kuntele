@@ -43,7 +43,12 @@ export function SentenceAudio({
   })
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+    <div
+      className="flex flex-wrap items-center gap-x-4 gap-y-3"
+      // Clicking play, back, repeat or a speed must not take the cursor out of
+      // the answer box: stopping the mouse-down keeps the focus where it is.
+      onMouseDown={(event) => event.preventDefault()}
+    >
       <div className="flex items-center gap-1">
         <Tooltip>
           <TooltipTrigger asChild>
