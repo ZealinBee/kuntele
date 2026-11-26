@@ -37,6 +37,9 @@ class LocalStorage:
     def local_path(self, key: str) -> Iterator[Path]:
         yield self._resolve(key)
 
+    def direct_path(self, key: str) -> Path | None:
+        return self._resolve(key)
+
     def exists(self, key: str) -> bool:
         return self._resolve(key).is_file()
 

@@ -11,7 +11,7 @@ multi-user web app without a rewrite (see `NOTES.md`).
 Built milestone by milestone. Done so far:
 
 - [x] 1. Scaffolding, database models and migrations, design tokens, theme, app shell
-- [ ] 2. Import pipeline, transcription, library
+- [x] 2. Import pipeline, transcription, library
 - [ ] 3. Player with waveform, transcript editor
 - [ ] 4. Dictation mode with Finnish-aware diff
 - [ ] 5. Claude explanations, Voikko lemmas, vocabulary
@@ -32,6 +32,34 @@ Built milestone by milestone. Done so far:
 
 The Settings page in the app shows which of these are installed and which API
 keys are configured.
+
+### Transcription
+
+Each import is transcribed by one of four providers. The default is set by
+`TRANSCRIPTION_PROVIDER` (and can be chosen per import in the dialog):
+
+| Provider | Runs | Needs |
+|---|---|---|
+| `mlx` | On this Mac's GPU (Apple Silicon) | `make setup` installs it |
+| `faster_whisper` | On an NVIDIA GPU or any CPU | `cd backend && uv sync --extra faster` |
+| `openai` | OpenAI's servers (`whisper-1`) | `OPENAI_API_KEY` |
+| `groq` | Groq's servers (`whisper-large-v3`) | `GROQ_API_KEY` |
+
+`auto` (the default) picks `mlx` on Apple Silicon and `faster_whisper`
+elsewhere.
+
+**Local models download themselves on first use.** The default,
+`large-v3`, is about 3 GB and is stored in the Hugging Face cache
+(`~/.cache/huggingface`; move it by setting `HF_HOME`). The first import
+therefore takes a few minutes longer. To fetch it ahead of time:
+
+```sh
+cd backend && uv run python -c "from huggingface_hub import snapshot_download; snapshot_download('mlx-community/whisper-large-v3-mlx')"
+```
+
+Set `WHISPER_MODEL` to `large-v3-turbo`, `medium` or `small` for faster but
+less accurate transcription. On an M1 Pro, `large-v3` transcribes roughly
+twice as fast as real time once the model is loaded.
 
 ## Setup
 
@@ -71,12 +99,17 @@ the Settings page shows only whether each one is configured.
 ```
 backend/
   app/
-    api/        HTTP routes (all under /api)
-    models/     Database tables (SQLModel)
-    storage/    Media file storage behind an interface (local disk now)
-    config.py   All settings, from environment variables
-    db.py       Engine and sessions
-    deps.py     Shared FastAPI dependencies, including the current user
+    api/            HTTP routes (all under /api)
+    models/         Database tables (SQLModel)
+    services/       Multi-step operations, such as the import pipeline
+    transcription/  Whisper providers behind one interface
+    media/          ffmpeg and yt-dlp wrappers
+    finnish/        Finnish language logic (sentence segmentation, ...)
+    jobs/           Background job queue behind an interface
+    storage/        Media file storage behind an interface (local disk now)
+    config.py       All settings, from environment variables
+    db.py           Engine and sessions
+    deps.py         Shared FastAPI dependencies, including the current user
   alembic/      Database migrations
   tests/
 frontend/
@@ -95,3 +128,5 @@ scripts/dev.sh  Runs backend and frontend together
 - `?` lists every shortcut that works on the current screen.
 - `g` then `d` / `l` / `r` / `e` / `v` / `s` jumps to Dashboard, Library, Review,
   Listening log, Vocabulary, Settings.
+- In the library: `n` imports a clip, `/` focuses the search box. You can also
+  drop a file anywhere on the page.

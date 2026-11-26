@@ -9,8 +9,14 @@ help:
 	@echo "make lint                Lint and type-check everything"
 	@echo "make format              Auto-format the backend"
 
+# On Apple Silicon this also installs mlx-whisper for local transcription.
+# Elsewhere, add faster-whisper with: cd backend && uv sync --extra faster
 setup:
-	cd backend && uv sync
+	@if [ "$$(uname -sm)" = "Darwin arm64" ]; then \
+		cd backend && uv sync --extra mlx; \
+	else \
+		cd backend && uv sync; \
+	fi
 	cd frontend && npm install
 
 dev: migrate

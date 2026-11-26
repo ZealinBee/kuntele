@@ -27,6 +27,12 @@ class Storage(Protocol):
         when the context exits.
         """
 
+    def direct_path(self, key: str) -> Path | None:
+        """A permanent local path for the file, or None if storage is remote.
+
+        The API uses this to serve audio straight from disk with seeking.
+        """
+
     def exists(self, key: str) -> bool: ...
 
     def delete(self, key: str) -> None:

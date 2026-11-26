@@ -77,3 +77,48 @@ A running log of choices made while building, and why. Newest milestone last.
   offline and makes no third-party requests.
 - **Finnish page names** appear as small labels above the English titles
   (Kirjasto, Kertaus, Sanasto, …).
+
+## Milestone 2: import pipeline and library
+
+- **Jobs run on one worker thread inside the API server**
+  (`app/jobs/inprocess.py`), behind a small `JobQueue` interface. One at a time
+  is deliberate: two Whisper models at once would fight over memory. Jobs live
+  in the `jobs` table, so they survive a restart: waiting jobs are picked up
+  again, and a job that was running is marked failed with a "Try again" button
+  (a half-finished transcription cannot be resumed).
+- **Progress is polled, not pushed.** The library refetches once a second
+  while anything is importing, and stops when nothing is. This was simpler and
+  sturdier than SSE for a single user; the endpoint shape would not change if
+  SSE were added later.
+- **mlx-whisper is the local default on Apple Silicon**; faster-whisper has no
+  Metal backend. Both are optional extras, so a deployment that only uses
+  hosted transcription does not install PyTorch.
+- **mlx-whisper reports progress only through a tqdm bar**, so the provider
+  swaps that bar for a stand-in during the call (`_TqdmStandIn` in
+  `app/transcription/local.py`). It is the one hack in the pipeline. Progress
+  moves once per 30-second window, so very short clips jump from 25% to done.
+- **A colloquial Finnish prompt** is given to Whisper so it writes what was
+  said (mä, oon) instead of tidying it into written Finnish. Each window is
+  conditioned on the previous text so the style carries through the clip.
+- **Hosted providers** (OpenAI, Groq) share one class, since both speak the
+  OpenAI transcription API. Audio is cut at pauses into chunks of up to 10
+  minutes to stay under the 25 MB upload limit. They are covered by unit
+  tests but have not been run against the live services (no keys yet).
+- **If a provider returns no word timestamps**, word times are estimated by
+  spreading each segment's words over its duration in proportion to their
+  length. Rough, but sentence playback keeps working.
+- **Sentence segmentation** (`app/finnish/segmentation.py`) splits on
+  sentence punctuation or a pause of 0.9 s, with Finnish exceptions: ordinals
+  and dates ("16. tammikuuta"), dotted abbreviations ("esim."), initials. A
+  pause after a comma or ordinal needs 2 s to split. Runs longer than 28 words
+  or 14 s are cut at a comma, or else at the longest pause.
+- **Words per minute** counts only time spent speaking (the sum of sentence
+  durations), so music or silence does not make a speaker look slow.
+- **Audio is stored as mono AAC (.m4a), loudness-normalized.** The original
+  upload is deleted once the import succeeds, and kept if it fails so it can
+  be retried.
+- **The waveform outline is computed at import** (20 points per second) and
+  stored next to the audio, so the player can draw long clips instantly.
+- **Tags are lowercased** so "Uutiset" and "uutiset" are the same tag.
+- **The clip page uses the browser's built-in audio player for now.** The
+  waveform player and transcript editor replace it in milestone 3.

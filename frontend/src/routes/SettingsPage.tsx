@@ -1,9 +1,10 @@
-import { Check, Minus, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
+import { Check, Minus, Monitor, Moon, Sun } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { ErrorState } from '@/components/ErrorState'
 import { PageHeader } from '@/components/PageHeader'
+import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -16,7 +17,7 @@ import {
 import { useTheme, type Theme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
-const THEMES: { value: Theme; label: string; icon: LucideIcon }[] = [
+const THEMES: SegmentOption<Theme>[] = [
   { value: 'system', label: 'System', icon: Monitor },
   { value: 'light', label: 'Light', icon: Sun },
   { value: 'dark', label: 'Dark', icon: Moon },
@@ -52,26 +53,7 @@ function ThemePicker() {
     updateSettings.mutate({ theme: next })
   }
 
-  return (
-    <div role="radiogroup" aria-label="Theme" className="bg-muted inline-flex gap-1 rounded-xl p-1">
-      {THEMES.map(({ value, label, icon: Icon }) => (
-        <button
-          key={value}
-          type="button"
-          role="radio"
-          aria-checked={theme === value}
-          onClick={() => choose(value)}
-          className={cn(
-            'text-muted-foreground flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors duration-200',
-            theme === value ? 'bg-card text-foreground shadow-soft' : 'hover:text-foreground',
-          )}
-        >
-          <Icon className="size-4" strokeWidth={1.75} />
-          {label}
-        </button>
-      ))}
-    </div>
-  )
+  return <SegmentedControl label="Theme" options={THEMES} value={theme} onChange={choose} />
 }
 
 function TestDateField() {

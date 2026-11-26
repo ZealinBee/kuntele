@@ -7,14 +7,11 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
 import { ThemeProvider } from '@/lib/theme'
-import { DashboardPage } from '@/routes/DashboardPage'
 import { NotFoundPage } from '@/routes/NotFoundPage'
-import {
-  LibraryPage,
-  ListeningLogPage,
-  ReviewPage,
-  VocabularyPage,
-} from '@/routes/PlaceholderPages'
+import { ClipPage } from '@/routes/ClipPage'
+import { DashboardPage } from '@/routes/DashboardPage'
+import { LibraryPage } from '@/routes/LibraryPage'
+import { ListeningLogPage, ReviewPage, VocabularyPage } from '@/routes/PlaceholderPages'
 import { SettingsPage } from '@/routes/SettingsPage'
 
 const queryClient = new QueryClient({
@@ -35,6 +32,7 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <DashboardPage /> },
       { path: '/library', element: <LibraryPage /> },
+      { path: '/library/:clipId', element: <ClipPage /> },
       { path: '/review', element: <ReviewPage /> },
       { path: '/listening', element: <ListeningLogPage /> },
       { path: '/vocabulary', element: <VocabularyPage /> },

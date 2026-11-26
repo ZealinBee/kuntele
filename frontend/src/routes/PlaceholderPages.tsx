@@ -3,29 +3,12 @@
  * designed empty state, which is what it will show before there is any data.
  */
 
-import { BookMarked, Headphones, Library, Repeat2 } from 'lucide-react'
+import { BookMarked, Headphones, Repeat2 } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { EmptyState } from '@/components/EmptyState'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
-
-export function LibraryPage() {
-  return (
-    <>
-      <PageHeader
-        eyebrow="Kirjasto"
-        title="Library"
-        description="Every clip you are working on, with its transcript."
-      />
-      <EmptyState
-        icon={Library}
-        title="Your library is empty"
-        description="Import a Finnish audio or video file, or paste a link from Yle Areena or YouTube. Kuuntele will transcribe it and split it into sentences."
-      />
-    </>
-  )
-}
 
 export function ReviewPage() {
   return (

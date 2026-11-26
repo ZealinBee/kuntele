@@ -13,6 +13,7 @@ from app.api import api_router
 from app.config import get_settings
 from app.db import get_engine
 from app.deps import ensure_default_user
+from app.jobs import get_job_queue
 
 
 @asynccontextmanager
@@ -26,7 +27,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         raise RuntimeError(
             "The database is not set up. Run `make migrate` (or `make dev`, which does it for you)."
         ) from error
+    # Start the background worker; it also picks up imports left unfinished.
+    job_queue = get_job_queue()
+    job_queue.start()
     yield
+    job_queue.stop()
 
 
 def create_app() -> FastAPI:
