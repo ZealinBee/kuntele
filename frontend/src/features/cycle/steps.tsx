@@ -344,7 +344,7 @@ interface CompleteViewProps {
 export function CompleteView({ clip, session }: CompleteViewProps) {
   const rating = session.comprehension_rating
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <div>
         <p className="eyebrow mb-2">Valmis</p>
         <h2 className="text-3xl">Cycle complete</h2>

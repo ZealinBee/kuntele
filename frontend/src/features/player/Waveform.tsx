@@ -46,8 +46,26 @@ interface WaveformProps {
   onBoundaryChange?: (sentenceId: number, start: number, end: number) => void
   /** Zoom: horizontal pixels per second of audio. 0 fits the whole clip. */
   pxPerSec?: number
+  /**
+   * Show only this part of the clip, stretched across the full width (used
+   * when a listening cycle covers an excerpt). Overrides `pxPerSec`.
+   */
+  view?: TimeSpan
+  /** A stretch to highlight, such as the excerpt being chosen. */
+  selection?: TimeSpan
+  /** Called with the time (in seconds) the user clicked on. */
+  onPick?: (time: number) => void
   className?: string
 }
+
+interface TimeSpan {
+  start: number
+  end: number
+}
+
+/** Dims the audio outside the part being shown. */
+const MASK_COLOR = 'color-mix(in srgb, var(--card) 82%, transparent)'
+const SELECTION_COLOR = 'color-mix(in srgb, var(--lake) 26%, transparent)'
 
 /**
  * The clip's waveform, with one region per sentence. Click anywhere to seek.
@@ -61,6 +79,9 @@ export function Waveform({
   editable = false,
   onBoundaryChange,
   pxPerSec = 0,
+  view,
+  selection,
+  onPick,
   className,
 }: WaveformProps) {
   const player = usePlayer()
@@ -73,9 +94,29 @@ export function Waveform({
   const [ready, setReady] = useState(false)
   // Kept in a ref so the regions do not need rebuilding when the callback changes.
   const onBoundaryChangeRef = useRef(onBoundaryChange)
+  const onPickRef = useRef(onPick)
   useEffect(() => {
     onBoundaryChangeRef.current = onBoundaryChange
+    onPickRef.current = onPick
   })
+  // Plain numbers, so effects can depend on them without re-running every render.
+  const viewStart = view?.start
+  const viewEnd = view?.end
+  const selectionStart = selection?.start
+  const selectionEnd = selection?.end
+  const windowed = view !== undefined
+  // The width in pixels, tracked so a windowed view can be re-fitted on resize.
+  // It is measured on the outer frame, which clips its content: measuring the
+  // zoomed waveform itself would feed its own width back into the zoom.
+  const frame = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    const element = frame.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   const peaks = useQuery({
     queryKey: ['clips', 'peaks', clipId],
@@ -103,14 +144,18 @@ export function Waveform({
       cursorWidth: 2,
       cursorColor: 'var(--foreground)',
       dragToSeek: true,
-      autoScroll: true,
-      autoCenter: true,
+      // A windowed view stays put on its excerpt instead of following the playhead.
+      autoScroll: !windowed,
+      autoCenter: !windowed,
       hideScrollbar: true,
       plugins: [regionsPlugin],
       ...readCanvasColors(),
     })
     instance.on('ready', () => setReady(true))
+    instance.on('interaction', (time) => onPickRef.current?.(time))
     regionsPlugin.on('region-updated', (region) => {
+      // Only sentence regions ("s-12") can be dragged; masks and the selection cannot.
+      if (!region.id.startsWith('s-')) return
       const sentenceId = Number(region.id.slice(2))
       onBoundaryChangeRef.current?.(sentenceId, region.start, region.end)
     })
@@ -124,16 +169,27 @@ export function Waveform({
       byId.clear()
       setReady(false)
     }
-  }, [peaks.data, duration, player])
+  }, [peaks.data, duration, player, windowed])
 
   // Repaint in the new colours when the theme changes.
   useEffect(() => {
     if (ready) wavesurfer.current?.setOptions(readCanvasColors())
   }, [resolvedTheme, ready])
 
+  // Zoom: either the chosen level, or exactly the part of the clip being shown.
   useEffect(() => {
-    if (ready) wavesurfer.current?.zoom(pxPerSec)
-  }, [pxPerSec, ready])
+    const instance = wavesurfer.current
+    if (!ready || !instance) return
+    if (viewStart === undefined || viewEnd === undefined) {
+      instance.zoom(pxPerSec)
+      return
+    }
+    if (width === 0 || viewEnd <= viewStart) return
+    instance.zoom(width / (viewEnd - viewStart))
+    // Scroll after the zoom has been drawn, or the position is lost.
+    const frame = requestAnimationFrame(() => instance.setScrollTime(viewStart))
+    return () => cancelAnimationFrame(frame)
+  }, [pxPerSec, viewStart, viewEnd, width, ready])
 
   // One region per sentence. Rebuilt when the sentences or edit mode change.
   useEffect(() => {
@@ -153,7 +209,26 @@ export function Waveform({
       })
       regionById.current.set(sentence.id, region)
     }
-  }, [sentences, editable, ready])
+    const fixed = { drag: false, resize: false }
+    if (viewStart !== undefined && viewEnd !== undefined) {
+      // Dim whatever is visible of the audio outside the excerpt.
+      if (viewStart > 0) {
+        plugin.addRegion({ id: 'mask-before', start: 0, end: viewStart, color: MASK_COLOR, ...fixed })
+      }
+      if (viewEnd < duration) {
+        plugin.addRegion({ id: 'mask-after', start: viewEnd, end: duration, color: MASK_COLOR, ...fixed })
+      }
+    }
+    if (selectionStart !== undefined && selectionEnd !== undefined) {
+      plugin.addRegion({
+        id: 'selection',
+        start: selectionStart,
+        end: selectionEnd,
+        color: SELECTION_COLOR,
+        ...fixed,
+      })
+    }
+  }, [sentences, editable, ready, viewStart, viewEnd, selectionStart, selectionEnd, duration])
 
   // Tint the sentence being played and the ones flagged as hard.
   useEffect(() => {
@@ -173,7 +248,12 @@ export function Waveform({
   }, [activeId, flaggedIds, sentences, editable, ready])
 
   return (
-    <div className={cn('relative', className)} style={{ height: HEIGHT }}>
+    <div
+      ref={frame}
+      // min-w-0 and overflow-hidden keep a zoomed waveform from widening the page.
+      className={cn('relative w-full min-w-0 overflow-hidden', className)}
+      style={{ height: HEIGHT }}
+    >
       {(peaks.isPending || (peaks.isSuccess && !ready)) && <Skeleton className="absolute inset-0 rounded-lg" />}
       {peaks.isError && (
         <p className="text-muted-foreground absolute inset-0 flex items-center justify-center text-sm">
@@ -184,6 +264,8 @@ export function Waveform({
         ref={container}
         className="waveform"
         data-editable={editable}
+        // With hundreds of sentences in view, the lines between them would hide the waveform.
+        data-dense={!windowed && pxPerSec === 0 && width > 0 && sentences.length > width / 12}
         role="img"
         aria-label="Waveform of the clip. Click to move the playhead."
       />

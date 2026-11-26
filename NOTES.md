@@ -346,3 +346,36 @@ that is the remaining cost of a restart.
 - **Settings save on change**; there is no Save button.
 - **Pages that use the chart or waveform libraries load on demand**, to keep
   the first page light.
+
+## Working on part of a clip (added after milestone 8)
+
+Requested once real clips were in the library: a 46-minute broadcast is far
+too long for one listening cycle.
+
+- **A setup screen comes before every new cycle.** It offers 1, 2, 3, 5 or 10
+  minutes (those shorter than the clip) or the whole clip, and defaults to 2
+  minutes for anything longer than 90 seconds.
+- **The start defaults to where the last finished cycle on that clip ended**,
+  so a long clip can be worked through piece by piece. Clicking the waveform
+  moves it.
+- **The excerpt snaps to whole sentences** (`features/cycle/excerpt.ts`): it
+  begins with the sentence being spoken at the chosen time and takes as many
+  whole sentences as fit, with 0.3 s of padding that never reaches into a
+  neighbouring sentence.
+- **A session stores `start_s` and `end_s`**; both are null for the whole
+  clip. A resumed session keeps its excerpt.
+- **Inside the cycle everything is limited to the excerpt.** The workspace
+  builds a clip containing only the excerpt's sentences, so the transcript,
+  flags and dictation need no special cases. The audio engine has "bounds":
+  playback starts there, stops at the end, and a seek outside snaps back in.
+  The waveform is fitted to the excerpt and dims anything outside it.
+- **"Choose another part"** in the cycle discards the unfinished session and
+  returns to the setup screen. "Start over" on the clip page does the same.
+- **Finishing an excerpt leaves the clip "In progress"** unless the excerpt
+  reaches the end of the clip.
+- **A layout trap worth remembering:** the waveform's width must be measured
+  on a frame that clips its content (`overflow-hidden`, `min-w-0`). Measuring
+  the zoomed waveform itself fed its width back into the zoom and froze the
+  page. Grids that contain it use `grid-cols-1` for the same reason.
+- **Very long clips drop the lines between sentences** on the full-width
+  waveform (more than one sentence per 12 px), since they would hide it.

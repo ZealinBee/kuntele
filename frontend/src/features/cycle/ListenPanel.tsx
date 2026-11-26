@@ -10,13 +10,15 @@ interface ListenPanelProps {
   clip: ClipDetail
   /** Sentences to tint as "hard" on the waveform. */
   flaggedIds?: ReadonlySet<number>
+  /** The part of the clip this cycle covers; the waveform is fitted to it. */
+  view?: { start: number; end: number }
 }
 
 /**
  * The waveform player as used inside the listening cycle: the same controls
  * and keys as on the clip page, without a transcript.
  */
-export function ListenPanel({ clip, flaggedIds }: ListenPanelProps) {
+export function ListenPanel({ clip, flaggedIds, view }: ListenPanelProps) {
   const controls = usePlayerControls(clip.sentences)
   const looping = usePlayerState((state) => state.range?.loop ?? false)
   const [zoom, setZoom] = useState(ZOOM_LEVELS[0])
@@ -24,7 +26,7 @@ export function ListenPanel({ clip, flaggedIds }: ListenPanelProps) {
   return (
     <section
       aria-label="Player"
-      className="bg-card/95 shadow-soft sticky top-4 z-20 grid gap-4 rounded-2xl border p-5 backdrop-blur-md"
+      className="bg-card/95 shadow-soft sticky top-4 z-20 grid grid-cols-1 gap-4 rounded-2xl border p-5 backdrop-blur-md"
     >
       <Waveform
         clipId={clip.id}
@@ -32,6 +34,7 @@ export function ListenPanel({ clip, flaggedIds }: ListenPanelProps) {
         sentences={clip.sentences}
         flaggedIds={flaggedIds}
         pxPerSec={zoom}
+        view={view}
       />
       <PlayerControls
         onPreviousSentence={controls.previousSentence}
@@ -39,7 +42,8 @@ export function ListenPanel({ clip, flaggedIds }: ListenPanelProps) {
         looping={looping}
         onToggleLoop={controls.toggleLoop}
         zoom={zoom}
-        onZoomChange={setZoom}
+        // An excerpt already fills the width, so there is nothing to zoom.
+        onZoomChange={view ? undefined : setZoom}
       />
     </section>
   )

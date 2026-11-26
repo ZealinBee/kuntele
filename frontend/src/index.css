@@ -298,6 +298,11 @@
   transition: background-color 200ms var(--ease-calm);
 }
 
+/* Too many sentences to mark each one: drop the lines, keep the tints. */
+.waveform[data-dense='true'] ::part(region) {
+  border-left: 0;
+}
+
 /* Drag handles, visible only while editing sentence boundaries. */
 .waveform ::part(region-handle) {
   width: 7px;

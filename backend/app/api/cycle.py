@@ -21,9 +21,27 @@ from app.services.listening import add_intensive_time
 router = APIRouter(tags=["listening cycle"])
 
 
+# The shortest part of a clip a session can cover.
+MIN_EXCERPT_SECONDS = 5.0
+
+
+class SessionStart(BaseModel):
+    """Which part of the clip a new session covers. Leave both out for all of it."""
+
+    start_s: float | None = Field(default=None, ge=0)
+    end_s: float | None = Field(default=None, ge=0)
+
+
+class SuggestedStart(BaseModel):
+    start_s: float
+
+
 class SessionRead(BaseModel):
     id: int
     clip_id: int
+    # The part of the clip covered; both None for the whole clip.
+    start_s: float | None
+    end_s: float | None
     step: str
     status: str
     gist: str | None
@@ -109,16 +127,57 @@ def read_unfinished_session(
     return to_read(session, cycle) if cycle else None
 
 
+def _checked_range(clip: Clip, excerpt: SessionStart | None) -> tuple[float | None, float | None]:
+    """The part of the clip a new session should cover; (None, None) for all of it."""
+    if excerpt is None or (excerpt.start_s is None and excerpt.end_s is None):
+        return None, None
+    duration = clip.duration_s or 0.0
+    start = max(excerpt.start_s or 0.0, 0.0)
+    end = min(excerpt.end_s if excerpt.end_s is not None else duration, duration)
+    if end - start < MIN_EXCERPT_SECONDS:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"An excerpt must be at least {MIN_EXCERPT_SECONDS:g} seconds long.",
+        )
+    # An excerpt that is the whole clip is stored as "the whole clip".
+    if start <= 0 and end >= duration:
+        return None, None
+    return round(start, 3), round(end, 3)
+
+
+@router.get("/clips/{clip_id}/session/suggested-start", response_model=SuggestedStart)
+def suggest_start(clip_id: int, user: CurrentUser, session: SessionDep) -> SuggestedStart:
+    """Where the next excerpt could begin: where the last finished one ended."""
+    clip = get_clip_or_404(session, user, clip_id)
+    last = session.exec(
+        select(CycleSession)
+        .where(CycleSession.clip_id == clip.id, CycleSession.status == SessionStatus.COMPLETED)
+        .order_by(col(CycleSession.completed_at).desc(), col(CycleSession.id).desc())
+    ).first()
+    duration = clip.duration_s or 0.0
+    # Nothing finished yet, or the last excerpt ran to the end: start from the top.
+    if last is None or last.end_s is None or last.end_s >= duration - MIN_EXCERPT_SECONDS:
+        return SuggestedStart(start_s=0.0)
+    return SuggestedStart(start_s=last.end_s)
+
+
 @router.post("/clips/{clip_id}/session", response_model=SessionRead)
-def start_or_resume_session(clip_id: int, user: CurrentUser, session: SessionDep) -> SessionRead:
-    """Resume the clip's unfinished session, or start a new one."""
+def start_or_resume_session(
+    clip_id: int, user: CurrentUser, session: SessionDep, excerpt: SessionStart | None = None
+) -> SessionRead:
+    """Resume the clip's unfinished session, or start a new one.
+
+    A new session can be limited to part of the clip. A resumed session keeps
+    the part it was started with.
+    """
     clip = get_clip_or_404(session, user, clip_id)
     if clip.status != ClipStatus.READY:
         raise HTTPException(status.HTTP_409_CONFLICT, "This clip is not ready yet.")
 
     cycle = unfinished_session(session, clip)
     if cycle is None:
-        cycle = CycleSession(user_id=user.id, clip_id=clip.id)
+        start_s, end_s = _checked_range(clip, excerpt)
+        cycle = CycleSession(user_id=user.id, clip_id=clip.id, start_s=start_s, end_s=end_s)
     cycle.status = SessionStatus.ACTIVE
     cycle.updated_at = utcnow()
     session.add(cycle)
@@ -131,14 +190,16 @@ def start_or_resume_session(clip_id: int, user: CurrentUser, session: SessionDep
 
 
 @router.post("/clips/{clip_id}/session/restart", response_model=SessionRead)
-def restart_session(clip_id: int, user: CurrentUser, session: SessionDep) -> SessionRead:
+def restart_session(
+    clip_id: int, user: CurrentUser, session: SessionDep, excerpt: SessionStart | None = None
+) -> SessionRead:
     """Abandon the unfinished session and begin the cycle again from the first step."""
     clip = get_clip_or_404(session, user, clip_id)
     old = unfinished_session(session, clip)
     if old is not None:
         session.delete(old)
         session.commit()
-    return start_or_resume_session(clip_id, user, session)
+    return start_or_resume_session(clip_id, user, session, excerpt)
 
 
 @router.patch("/sessions/{session_id}", response_model=SessionRead)
@@ -180,11 +241,25 @@ def complete_session(
 
     clip = session.get(Clip, cycle.clip_id)
     if clip is not None:
-        clip.study_status = StudyStatus.COMPLETED
+        # The clip itself is done only when the session reached its end;
+        # after an excerpt from the middle there is more of it to work through.
+        duration = clip.duration_s or 0.0
+        reached_end = cycle.end_s is None or cycle.end_s >= duration - MIN_EXCERPT_SECONDS
+        clip.study_status = StudyStatus.COMPLETED if reached_end else StudyStatus.IN_PROGRESS
         session.add(clip)
     session.commit()
     session.refresh(cycle)
     return to_read(session, cycle)
+
+
+@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+def discard_session(session_id: int, user: CurrentUser, session: SessionDep) -> None:
+    """Throw away an unfinished session, so a new one can be set up for the clip."""
+    cycle = get_session_or_404(session, user, session_id)
+    if cycle.status == SessionStatus.COMPLETED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "A finished session cannot be discarded.")
+    session.delete(cycle)
+    session.commit()
 
 
 @router.get("/sessions/{session_id}", response_model=SessionRead)

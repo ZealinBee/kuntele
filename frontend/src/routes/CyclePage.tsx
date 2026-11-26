@@ -1,35 +1,50 @@
-import { useEffect, useRef } from 'react'
-import { useParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { toast } from 'sonner'
 
 import { ErrorState } from '@/components/ErrorState'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useStartSession, useUnfinishedSession } from '@/features/cycle/api'
+import {
+  useStartSession,
+  useSuggestedStart,
+  useUnfinishedSession,
+  type CycleSession,
+} from '@/features/cycle/api'
+import { CycleSetup } from '@/features/cycle/CycleSetup'
 import { CycleWorkspace } from '@/features/cycle/CycleWorkspace'
 import { useClip } from '@/features/library/api'
 import { PlayerProvider } from '@/features/player/PlayerContext'
 
-/** The listening cycle for one clip. Opening the page resumes or starts a session. */
+/**
+ * The listening cycle for one clip.
+ *
+ * If a session was left unfinished, it is resumed. Otherwise a setup screen
+ * asks how much of the clip to work on, and the cycle starts from there.
+ */
 export function CyclePage() {
   const clipId = Number(useParams().clipId)
+  const navigate = useNavigate()
   const clip = useClip(clipId)
+  const unfinished = useUnfinishedSession(clipId)
+  const suggested = useSuggestedStart(clipId)
   const start = useStartSession(clipId)
   const { mutate: startSession } = start
 
-  // Resume or start exactly once when the page opens.
-  const started = useRef(false)
+  // The session on screen. The server stops reporting it as "unfinished" once
+  // it is completed, so it is remembered here to keep its summary visible.
+  const [session, setSession] = useState<CycleSession | null>(null)
+  if (unfinished.data && unfinished.data !== session) setSession(unfinished.data)
+
+  // Coming back to a paused session marks it as active again.
+  const resumed = useRef(false)
+  const paused = unfinished.data?.status === 'paused'
   useEffect(() => {
-    if (started.current) return
-    started.current = true
+    if (!paused || resumed.current) return
+    resumed.current = true
     startSession(undefined)
-  }, [startSession])
+  }, [paused, startSession])
 
-  // The live session: every change made in the workspace updates this cache
-  // entry. It becomes null once the session is completed, and then the copy
-  // from when the page opened keeps the workspace (and its summary) on screen.
-  const live = useUnfinishedSession(clipId)
-  const session = live.data ?? start.data
-
-  const error = clip.error ?? start.error
+  const error = clip.error ?? unfinished.error ?? suggested.error
   if (error) {
     return (
       <ErrorState
@@ -37,12 +52,13 @@ export function CyclePage() {
         error={error}
         onRetry={() => {
           void clip.refetch()
-          startSession(undefined)
+          void unfinished.refetch()
+          void suggested.refetch()
         }}
       />
     )
   }
-  if (!clip.data || !start.data || !session) {
+  if (!clip.data || unfinished.isPending || !suggested.data) {
     return (
       <div className="grid gap-8">
         <Skeleton className="h-10 w-2/3" />
@@ -54,8 +70,30 @@ export function CyclePage() {
   }
 
   return (
+    // One player for both screens, so the audio is already loaded when the cycle starts.
     <PlayerProvider key={clipId} src={`/api/clips/${clipId}/audio`}>
-      <CycleWorkspace clip={clip.data} session={session} />
+      {session ? (
+        <CycleWorkspace
+          // A new session gets a fresh workspace.
+          key={session.id}
+          clip={clip.data}
+          session={session}
+          onDiscarded={() => {
+            setSession(null)
+            void suggested.refetch()
+          }}
+        />
+      ) : (
+        <CycleSetup
+          clip={clip.data}
+          suggestedStart={suggested.data.start_s}
+          starting={start.isPending}
+          onStart={(excerpt) =>
+            startSession(excerpt, { onError: (failure) => toast.error(failure.message) })
+          }
+          onCancel={() => void navigate(`/library/${clipId}`)}
+        />
+      )}
     </PlayerProvider>
   )
 }

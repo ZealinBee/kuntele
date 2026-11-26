@@ -32,6 +32,10 @@ class CycleSession(SQLModel, table=True):
     comprehension_rating: int | None = None
     # Time actively spent in the session; this feeds the intensive-listening total.
     active_seconds: float = 0.0
+    # The part of the clip this session covers, in seconds. Both are None when
+    # the session covers the whole clip.
+    start_s: float | None = None
+    end_s: float | None = None
 
     started_at: datetime = created_at_field()
     updated_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime, nullable=False)

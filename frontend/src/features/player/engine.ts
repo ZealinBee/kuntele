@@ -27,6 +27,11 @@ export interface PlayerState {
   rate: number
   /** The stretch being played on its own, if any. */
   range: PlayRange | null
+  /**
+   * When set, playback is confined to this part of the audio (an excerpt of a
+   * long clip): it starts there, stops at its end, and seeking stays inside.
+   */
+  bounds: { start: number; end: number } | null
   /** False until the audio's length is known. */
   ready: boolean
   error: string | null
@@ -38,6 +43,7 @@ const INITIAL_STATE: PlayerState = {
   playing: false,
   rate: 1,
   range: null,
+  bounds: null,
   ready: false,
   error: null,
 }
@@ -77,7 +83,12 @@ export class AudioEngine {
     audio.playbackRate = this.pendingRate
 
     const handlers: Record<string, () => void> = {
-      loadedmetadata: () => this.update({ duration: audio.duration, ready: true, error: null }),
+      loadedmetadata: () => {
+        this.update({ duration: audio.duration, ready: true, error: null })
+        // An excerpt starts at its own beginning, not at the start of the file.
+        const { bounds } = this.state
+        if (bounds && audio.currentTime < bounds.start) audio.currentTime = bounds.start
+      },
       durationchange: () => {
         if (Number.isFinite(audio.duration)) this.update({ duration: audio.duration })
       },
@@ -127,7 +138,7 @@ export class AudioEngine {
   private tick = () => {
     const audio = this.audio
     if (!audio) return
-    const { range } = this.state
+    const { range, bounds } = this.state
     let time = audio.currentTime
 
     if (range && time >= range.end) {
@@ -140,6 +151,12 @@ export class AudioEngine {
         return
       }
     }
+    // The end of the excerpt is the end of the audio as far as playback goes.
+    if (bounds && !range && time >= bounds.end) {
+      audio.pause()
+      this.update({ time: bounds.end })
+      return
+    }
     this.update({ time })
     if (!audio.paused) this.frame = requestAnimationFrame(this.tick)
   }
@@ -148,7 +165,12 @@ export class AudioEngine {
     const audio = this.audio
     if (!audio) return
     const time = audio.currentTime
-    const { range } = this.state
+    const { range, bounds } = this.state
+    // A seek from outside (a click on the waveform) must stay inside the excerpt.
+    if (bounds && (time < bounds.start - 0.05 || time > bounds.end + 0.05)) {
+      audio.currentTime = Math.min(Math.max(time, bounds.start), bounds.end)
+      return
+    }
     // Seeking outside the stretch being played means "I want to listen elsewhere".
     const leftRange = range !== null && (time < range.start - 0.01 || time > range.end + 0.01)
     this.update(leftRange ? { time, range: null } : { time })
@@ -169,9 +191,25 @@ export class AudioEngine {
   }
 
   play() {
-    void this.audio?.play().catch(() => {
+    const audio = this.audio
+    if (!audio) return
+    // Pressing play at the end of an excerpt starts it again from its beginning.
+    const { bounds, range } = this.state
+    if (bounds && !range && audio.currentTime >= bounds.end - 0.05) {
+      audio.currentTime = bounds.start
+    }
+    void audio.play().catch(() => {
       // Browsers reject play() if it is interrupted by a pause; that is fine.
     })
+  }
+
+  /** Confine playback to part of the audio, or pass null to lift the limit. */
+  setBounds(bounds: { start: number; end: number } | null) {
+    this.update({ bounds })
+    const audio = this.audio
+    if (audio && bounds && (audio.currentTime < bounds.start || audio.currentTime > bounds.end)) {
+      audio.currentTime = bounds.start
+    }
   }
 
   pause() {
@@ -185,8 +223,10 @@ export class AudioEngine {
 
   seek(time: number) {
     if (!this.audio) return
-    const limit = this.state.duration || Number.MAX_VALUE
-    this.audio.currentTime = Math.min(Math.max(time, 0), limit)
+    const { bounds, duration } = this.state
+    const from = bounds?.start ?? 0
+    const to = bounds?.end ?? (duration || Number.MAX_VALUE)
+    this.audio.currentTime = Math.min(Math.max(time, from), to)
   }
 
   /** Jump forward (positive) or back (negative) by a number of seconds. */

@@ -79,7 +79,8 @@ interface PlayerControlsProps {
   looping: boolean
   onToggleLoop: () => void
   zoom: number
-  onZoomChange: (zoom: number) => void
+  /** Leave out to hide the zoom buttons (when the waveform is fitted to an excerpt). */
+  onZoomChange?: (zoom: number) => void
 }
 
 export function PlayerControls({
@@ -158,22 +159,24 @@ export function PlayerControls({
           ))}
         </div>
 
-        <div className="flex items-center">
-          <ControlButton
-            label="Zoom out"
-            disabled={zoomIndex <= 0}
-            onClick={() => onZoomChange(ZOOM_LEVELS[zoomIndex - 1])}
-          >
-            <ZoomOut />
-          </ControlButton>
-          <ControlButton
-            label="Zoom in"
-            disabled={zoomIndex >= ZOOM_LEVELS.length - 1}
-            onClick={() => onZoomChange(ZOOM_LEVELS[zoomIndex + 1])}
-          >
-            <ZoomIn />
-          </ControlButton>
-        </div>
+        {onZoomChange && (
+          <div className="flex items-center">
+            <ControlButton
+              label="Zoom out"
+              disabled={zoomIndex <= 0}
+              onClick={() => onZoomChange(ZOOM_LEVELS[zoomIndex - 1])}
+            >
+              <ZoomOut />
+            </ControlButton>
+            <ControlButton
+              label="Zoom in"
+              disabled={zoomIndex >= ZOOM_LEVELS.length - 1}
+              onClick={() => onZoomChange(ZOOM_LEVELS[zoomIndex + 1])}
+            >
+              <ZoomIn />
+            </ControlButton>
+          </div>
+        )}
       </div>
     </div>
   )

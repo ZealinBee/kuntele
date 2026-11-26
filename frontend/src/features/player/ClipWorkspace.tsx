@@ -70,7 +70,7 @@ export function ClipWorkspace({ clip }: { clip: ClipDetail }) {
     <div>
       <section
         aria-label="Player"
-        className="bg-card/95 shadow-soft sticky top-4 z-20 mb-8 grid gap-4 rounded-2xl border p-5 backdrop-blur-md"
+        className="bg-card/95 shadow-soft sticky top-4 z-20 mb-8 grid grid-cols-1 gap-4 rounded-2xl border p-5 backdrop-blur-md"
       >
         <Waveform
           clipId={clip.id}

@@ -1,4 +1,4 @@
-import { Pause } from 'lucide-react'
+import { Pause, Scissors } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -9,17 +9,20 @@ import type { ClipDetail } from '@/features/library/api'
 import { usePlayer } from '@/features/player/PlayerContext'
 import { sentenceIndexAt } from '@/features/player/timing'
 import { useSettings } from '@/features/settings/api'
+import { formatDuration } from '@/lib/format'
 import { useShortcut } from '@/lib/shortcuts'
 
 import {
   CYCLE_STEPS,
   useCompleteSession,
+  useDiscardSession,
   useToggleFlag,
   useUpdateSession,
   type CycleSession,
   type CycleStep,
 } from './api'
 import { CycleStepper } from './CycleStepper'
+import { sentencesInExcerpt } from './excerpt'
 import { ListenPanel } from './ListenPanel'
 import { CompleteView, DetailStep, DictateStep, FinalStep, GistStep, RevealStep } from './steps'
 import { useActiveTime } from './useActiveTime'
@@ -29,14 +32,46 @@ const stepIndex = (step: CycleStep) => CYCLE_STEPS.findIndex((item) => item.id =
 interface CycleWorkspaceProps {
   clip: ClipDetail
   session: CycleSession
+  /** Called after the session has been thrown away, to return to the setup screen. */
+  onDiscarded: () => void
 }
 
 /**
  * One pass through the listening cycle: the stepper, the player and the
  * current step. Must be rendered inside a <PlayerProvider>.
  */
-export function CycleWorkspace({ clip, session }: CycleWorkspaceProps) {
+export function CycleWorkspace({ clip: wholeClip, session, onDiscarded }: CycleWorkspaceProps) {
   const player = usePlayer()
+  const discard = useDiscardSession(wholeClip.id)
+
+  // When the session covers an excerpt, everything below works on a clip that
+  // contains only the excerpt's sentences, and playback is confined to it.
+  const { start_s: excerptStart, end_s: excerptEnd } = session
+  const view = useMemo(
+    () =>
+      excerptStart !== null && excerptEnd !== null
+        ? { start: excerptStart, end: excerptEnd }
+        : undefined,
+    [excerptStart, excerptEnd],
+  )
+  const clip = useMemo(
+    () =>
+      view
+        ? {
+            ...wholeClip,
+            sentences: sentencesInExcerpt(wholeClip.sentences, {
+              start_s: view.start,
+              end_s: view.end,
+            }),
+          }
+        : wholeClip,
+    [wholeClip, view],
+  )
+  useEffect(() => {
+    player.setBounds(view ?? null)
+    return () => player.setBounds(null)
+  }, [player, view])
+
   const navigate = useNavigate()
   const settings = useSettings()
   const update = useUpdateSession(clip.id, session.id)
@@ -105,16 +140,37 @@ export function CycleWorkspace({ clip, session }: CycleWorkspaceProps) {
   const listening = step !== 'dictate'
 
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <header className="flex items-start justify-between gap-6">
         <div className="min-w-0">
           <p className="eyebrow mb-2">Kuuntelukierros</p>
           <h1 className="truncate text-3xl leading-tight">{clip.title}</h1>
+          {view && (
+            <p className="text-muted-foreground mt-1 text-sm tabular-nums">
+              Excerpt {formatDuration(view.start)} – {formatDuration(view.end)} ·{' '}
+              {clip.sentences.length} sentences
+            </p>
+          )}
         </div>
-        <Button variant="outline" size="sm" onClick={pause} disabled={update.isPending}>
-          <Pause />
-          Pause and leave
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={discard.isPending}
+            onClick={() => {
+              player.pause()
+              // Back to the setup screen, to choose a different part of the clip.
+              discard.mutate(session.id, { onSuccess: onDiscarded, onError })
+            }}
+          >
+            <Scissors />
+            Choose another part
+          </Button>
+          <Button variant="outline" size="sm" onClick={pause} disabled={update.isPending}>
+            <Pause />
+            Pause and leave
+          </Button>
+        </div>
       </header>
 
       <CycleStepper current={step} reached={reached} onSelect={goTo} />
@@ -122,6 +178,7 @@ export function CycleWorkspace({ clip, session }: CycleWorkspaceProps) {
       {listening && (
         <ListenPanel
           clip={clip}
+          view={view}
           // Nothing is flagged yet during the first listen, and the last one is "clean".
           flaggedIds={step === 'detail' || step === 'reveal' ? flaggedIds : undefined}
         />

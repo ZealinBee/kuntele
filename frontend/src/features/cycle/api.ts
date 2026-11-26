@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api'
 
+import type { Excerpt } from './excerpt'
+
 export type CycleStep = 'gist' | 'detail' | 'reveal' | 'dictate' | 'final'
 
 export const CYCLE_STEPS: { id: CycleStep; name: string; summary: string }[] = [
@@ -15,6 +17,9 @@ export const CYCLE_STEPS: { id: CycleStep; name: string; summary: string }[] = [
 export interface CycleSession {
   id: number
   clip_id: number
+  /** The part of the clip covered, in seconds; both null for the whole clip. */
+  start_s: number | null
+  end_s: number | null
   step: CycleStep
   status: 'active' | 'paused' | 'completed'
   /** My one-line summary after the first listen. */
@@ -68,14 +73,30 @@ function useSessionMutation<TVariables>(
 
 /** Resume the clip's unfinished session, or start a new one. */
 export function useStartSession(clipId: number) {
-  return useSessionMutation(clipId, () => apiPost<CycleSession>(`/clips/${clipId}/session`))
+  // The excerpt only matters for a new session; a resumed one keeps its own.
+  return useSessionMutation(clipId, (excerpt: Excerpt | undefined) =>
+    apiPost<CycleSession>(`/clips/${clipId}/session`, excerpt),
+  )
 }
 
-/** Throw the unfinished session away and start from the first step. */
-export function useRestartSession(clipId: number) {
-  return useSessionMutation(clipId, () =>
-    apiPost<CycleSession>(`/clips/${clipId}/session/restart`),
-  )
+/** Throw the unfinished session away, leaving the clip ready for a new one. */
+export function useDiscardSession(clipId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (sessionId: number) => apiDelete(`/sessions/${sessionId}`),
+    onSuccess: () => queryClient.setQueryData(sessionKey(clipId), null),
+  })
+}
+
+/** Where the next excerpt could begin: where the last finished one ended. */
+export function useSuggestedStart(clipId: number) {
+  return useQuery({
+    queryKey: ['cycle', clipId, 'suggested-start'],
+    queryFn: () => apiGet<{ start_s: number }>(`/clips/${clipId}/session/suggested-start`),
+    // Always ask again: it changes whenever a cycle is completed.
+    staleTime: 0,
+    gcTime: 0,
+  })
 }
 
 export function useUpdateSession(clipId: number, sessionId: number) {

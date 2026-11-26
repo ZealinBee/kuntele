@@ -13,6 +13,8 @@ multi-user web app without a rewrite (see `NOTES.md`).
   sentences with word timings.
 - **Listening cycle:** work through a clip in five steps: gist, detail (flag
   hard sentences), reveal (read along, look words up), dictate, final listen.
+  Before it starts you choose how much of the clip to work on (a few minutes,
+  or all of it) and where; the next cycle picks up where the last one ended.
 - **Dictation:** write what you hear, one sentence at a time. Mistakes are
   shown by kind (missing word, wrong ending, vowel length, ...), and spoken
   and written forms of the same word (mä / minä) are accepted as equal.

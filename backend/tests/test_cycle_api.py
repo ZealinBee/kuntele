@@ -207,3 +207,94 @@ def test_a_clip_that_is_still_importing_cannot_start_a_cycle(
     session.add(clip)
     session.commit()
     assert client.post(f"/api/clips/{clip_id}/session").status_code == 409
+
+
+# --- Working on part of a clip -------------------------------------------------
+
+
+def test_a_session_can_cover_part_of_the_clip(client, clip_id) -> None:
+    body = client.post(f"/api/clips/{clip_id}/session", json={"start_s": 3.0, "end_s": 8.0}).json()
+    assert (body["start_s"], body["end_s"]) == (3.0, 8.0)
+
+    resumed = client.post(f"/api/clips/{clip_id}/session", json={"start_s": 0, "end_s": 5}).json()
+    assert resumed["id"] == body["id"]
+    assert (resumed["start_s"], resumed["end_s"]) == (3.0, 8.0), "a resumed session keeps its part"
+
+
+def test_without_a_range_the_session_covers_the_whole_clip(client, clip_id) -> None:
+    body = start(client, clip_id)
+    assert (body["start_s"], body["end_s"]) == (None, None)
+
+
+def test_a_range_that_is_the_whole_clip_is_stored_as_the_whole_clip(client, clip_id) -> None:
+    body = client.post(f"/api/clips/{clip_id}/session", json={"start_s": 0, "end_s": 99}).json()
+    assert (body["start_s"], body["end_s"]) == (None, None)
+
+
+def test_the_range_is_kept_inside_the_clip(client, clip_id) -> None:
+    body = client.post(f"/api/clips/{clip_id}/session", json={"start_s": 2, "end_s": 99}).json()
+    assert (body["start_s"], body["end_s"]) == (2.0, 9.0)
+
+
+@pytest.mark.parametrize("excerpt", [{"start_s": 4, "end_s": 6}, {"start_s": 8, "end_s": 3}])
+def test_an_excerpt_must_be_at_least_five_seconds(client, clip_id, excerpt: dict) -> None:
+    response = client.post(f"/api/clips/{clip_id}/session", json=excerpt)
+    assert response.status_code == 422
+    assert "at least 5 seconds" in response.json()["detail"]
+
+
+def test_restart_can_choose_a_different_part(client, clip_id) -> None:
+    client.post(f"/api/clips/{clip_id}/session", json={"start_s": 0, "end_s": 5})
+    again = client.post(
+        f"/api/clips/{clip_id}/session/restart", json={"start_s": 3, "end_s": 9}
+    ).json()
+    assert (again["start_s"], again["end_s"]) == (3.0, 9.0)
+    assert again["step"] == "gist"
+
+
+def test_the_next_excerpt_is_suggested_to_start_where_the_last_one_ended(
+    client, clip_id, session: Session
+) -> None:
+    # Make the clip long enough to have a "rest" after the first excerpt.
+    clip = session.get(Clip, clip_id)
+    clip.duration_s = 60
+    session.add(clip)
+    session.commit()
+    url = f"/api/clips/{clip_id}/session/suggested-start"
+    assert client.get(url).json() == {"start_s": 0.0}
+
+    first = client.post(f"/api/clips/{clip_id}/session", json={"start_s": 0, "end_s": 20}).json()
+    assert client.get(url).json() == {"start_s": 0.0}, "an unfinished session does not count"
+    client.post(f"/api/sessions/{first['id']}/complete", json={"comprehension_rating": 3})
+    assert client.get(url).json() == {"start_s": 20.0}
+
+    last = client.post(f"/api/clips/{clip_id}/session", json={"start_s": 20, "end_s": 60}).json()
+    client.post(f"/api/sessions/{last['id']}/complete", json={"comprehension_rating": 4})
+    assert client.get(url).json() == {"start_s": 0.0}, "after reaching the end, start over"
+
+
+def test_finishing_an_excerpt_does_not_complete_the_clip_unless_it_reaches_the_end(
+    client, clip_id, session: Session
+) -> None:
+    clip = session.get(Clip, clip_id)
+    clip.duration_s = 60
+    session.add(clip)
+    session.commit()
+
+    middle = client.post(f"/api/clips/{clip_id}/session", json={"start_s": 0, "end_s": 20}).json()
+    client.post(f"/api/sessions/{middle['id']}/complete", json={"comprehension_rating": 3})
+    assert client.get(f"/api/clips/{clip_id}").json()["study_status"] == "in_progress"
+
+    final = client.post(f"/api/clips/{clip_id}/session", json={"start_s": 20, "end_s": 60}).json()
+    client.post(f"/api/sessions/{final['id']}/complete", json={"comprehension_rating": 3})
+    assert client.get(f"/api/clips/{clip_id}").json()["study_status"] == "completed"
+
+
+def test_an_unfinished_session_can_be_discarded_but_a_finished_one_cannot(client, clip_id) -> None:
+    cycle = start(client, clip_id)
+    assert client.delete(f"/api/sessions/{cycle['id']}").status_code == 204
+    assert client.get(f"/api/clips/{clip_id}/session").json() is None
+
+    done = start(client, clip_id)
+    client.post(f"/api/sessions/{done['id']}/complete", json={"comprehension_rating": 3})
+    assert client.delete(f"/api/sessions/{done['id']}").status_code == 409
