@@ -18,6 +18,9 @@ from app.models.enums import JobStatus
 
 logger = logging.getLogger(__name__)
 
+# How many times an interrupted job is started again by itself before giving up.
+MAX_AUTOMATIC_RESTARTS = 3
+
 
 class InProcessJobQueue:
     def __init__(self, engine: Engine) -> None:
@@ -43,16 +46,34 @@ class InProcessJobQueue:
         self._queue.put(job_id)
 
     def _recover_unfinished_jobs(self) -> None:
-        """Jobs that were running when the server stopped cannot be resumed.
+        """Pick up after a restart.
 
-        They are marked as failed, so the UI offers a retry instead of showing
-        a progress bar that will never move. Jobs still waiting are queued again.
+        A job that was running when the server stopped cannot continue where it
+        was, but it can start again from the beginning, so it goes back in the
+        queue. If the same job has been interrupted repeatedly it is marked as
+        failed instead: something about it may be bringing the server down.
+        Jobs that were still waiting are simply queued again.
         """
         with Session(self._engine) as session:
             interrupted = session.exec(select(Job).where(Job.status == JobStatus.RUNNING)).all()
             for job in interrupted:
-                mark_finished(session, job, error="Interrupted because the server restarted.")
-                self._on_failure(session, job)
+                restarts = int(job.payload.get("restarts", 0))
+                if restarts >= MAX_AUTOMATIC_RESTARTS:
+                    mark_finished(
+                        session,
+                        job,
+                        error="Interrupted by server restarts several times. Try again.",
+                    )
+                    self._on_failure(session, job)
+                    continue
+                # A new dict, so the change to the JSON column is noticed and saved.
+                job.payload = {**job.payload, "restarts": restarts + 1}
+                job.status = JobStatus.QUEUED
+                job.stage = None
+                job.progress = 0.0
+                job.message = "Starting again after a server restart"
+                session.add(job)
+            session.commit()
             waiting = session.exec(
                 select(Job).where(Job.status == JobStatus.QUEUED).order_by(Job.id)
             ).all()

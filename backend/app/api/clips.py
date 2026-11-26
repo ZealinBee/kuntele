@@ -325,6 +325,8 @@ def retry_import(
     clip.status = ClipStatus.IMPORTING
     session.add(clip)
     provider = payload.pop("provider", None)
+    # A retry I asked for starts with a fresh allowance of automatic restarts.
+    payload.pop("restarts", None)
     start_import(session, queue, user, clip, payload, provider)
     return clips_to_read(session, [clip])[0]
 

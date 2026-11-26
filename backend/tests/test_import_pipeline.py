@@ -314,18 +314,69 @@ def test_deleting_a_clip_before_its_import_runs_cancels_the_job(api, run_jobs, q
     assert api.get("/api/clips").json() == []
 
 
-def test_interrupted_jobs_are_failed_on_startup(api, engine: Engine, session: Session) -> None:
-    clip_id = upload(api).json()["id"]
+def interrupt_running_job(session: Session) -> None:
+    """Leave the job as a server crash would: still marked as running."""
+    session.expire_all()
     job = session.exec(select(Job)).one()
     job.status = "running"
+    job.stage = "transcribe"
+    job.progress = 0.6
     session.add(job)
     session.commit()
 
+
+def test_an_interrupted_import_starts_again_after_a_restart(
+    api, run_jobs, queue, engine: Engine, session: Session
+) -> None:
+    clip_id = upload(api).json()["id"]
+    queue.job_ids.clear()
+    interrupt_running_job(session)
+
+    # What the server does when it starts: find the job and queue it again.
+    restarted = InProcessJobQueue(engine)
+    restarted._recover_unfinished_jobs()
+
+    clip = api.get(f"/api/clips/{clip_id}").json()
+    assert clip["status"] == "importing"
+    assert clip["job"]["status"] == "queued"
+    assert clip["job"]["progress"] == 0
+
+    queue.job_ids.append(restarted._queue.get_nowait())
+    run_jobs()
+    assert api.get(f"/api/clips/{clip_id}").json()["status"] == "ready"
+
+
+def test_an_import_interrupted_again_and_again_is_eventually_failed(
+    api, engine: Engine, session: Session
+) -> None:
+    clip_id = upload(api).json()["id"]
+
+    for _ in range(3):
+        interrupt_running_job(session)
+        InProcessJobQueue(engine)._recover_unfinished_jobs()
+        assert api.get(f"/api/clips/{clip_id}").json()["status"] == "importing"
+
+    interrupt_running_job(session)
     InProcessJobQueue(engine)._recover_unfinished_jobs()
 
     clip = api.get(f"/api/clips/{clip_id}").json()
     assert clip["status"] == "failed"
-    assert "restarted" in clip["job"]["error"]
+    assert "several times" in clip["job"]["error"]
+
+
+def test_a_manual_retry_gets_a_fresh_allowance_of_restarts(
+    api, engine: Engine, session: Session
+) -> None:
+    clip_id = upload(api).json()["id"]
+    for _ in range(4):
+        interrupt_running_job(session)
+        InProcessJobQueue(engine)._recover_unfinished_jobs()
+
+    api.post(f"/api/clips/{clip_id}/retry")
+
+    session.expire_all()
+    newest = session.exec(select(Job).order_by(Job.id.desc())).first()
+    assert "restarts" not in newest.payload
 
 
 def test_unknown_clip_is_404(api) -> None:

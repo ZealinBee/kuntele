@@ -10,7 +10,9 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-(cd backend && uv run uvicorn app.main:app --reload --port 8000) &
+# Reload only when the app's own code changes (not when packages are installed).
+# A reload interrupts a running import; it starts again by itself afterwards.
+(cd backend && uv run uvicorn app.main:app --reload --reload-dir app --port 8000) &
 (cd frontend && npm run dev) &
 
 wait
