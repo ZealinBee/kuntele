@@ -27,12 +27,15 @@ import { SentenceAudio } from './SentenceAudio'
 const GROUP = 'Dictation'
 
 // While typing, plain keys go into the answer, so these use modifiers. The
-// exception is Tab, the key used most: it replays the sentence while the
-// cursor is in the answer box (Esc leaves the box, and Tab then moves the
-// focus as usual).
+// exceptions are the two used most: Tab replays the sentence and Shift+Tab
+// goes back two seconds, while the cursor is in the answer box (Esc leaves
+// the box, and Tab then moves the focus as usual).
+//
+// Option+arrows are deliberately left alone: in a text box they move the
+// cursor by a word, which is needed when correcting an answer.
 const TYPING_KEYS = {
   play: 'tab',
-  back: 'alt+left',
+  back: 'shift+tab',
   loop: 'alt+l',
   slower: 'alt+,',
   faster: 'alt+.',
@@ -289,7 +292,11 @@ export function DictationSession({
     // Only while the cursor is in the answer box; elsewhere Tab moves the focus.
     when: (event) => event.target === textarea.current,
   })
-  useShortcut(TYPING_KEYS.back, backTwoSeconds, { ...whileTyping, description: 'Back 2 seconds' })
+  useShortcut(TYPING_KEYS.back, backTwoSeconds, {
+    ...whileTyping,
+    description: 'Back 2 seconds (in the answer box)',
+    when: (event) => event.target === textarea.current,
+  })
   useShortcut(TYPING_KEYS.loop, toggleLoop, { ...whileTyping, description: 'Repeat the sentence' })
   useShortcut(TYPING_KEYS.slower, () => changeSpeed(-1), { ...whileTyping, description: 'Slower' })
   useShortcut(TYPING_KEYS.faster, () => changeSpeed(1), { ...whileTyping, description: 'Faster' })
@@ -310,6 +317,8 @@ export function DictationSession({
   const whileReading = { group: GROUP, enabled: result !== null && fixing === null && !finished }
   useShortcut('enter', () => goTo(index + 1), { ...whileReading, description: 'Next sentence' })
   useShortcut('space', () => playSentence(), { ...whileReading, description: 'Hear it again' })
+  useShortcut('left', backTwoSeconds, { ...whileReading, description: 'Back 2 seconds' })
+  useShortcut('l', toggleLoop, { ...whileReading, description: 'Repeat the sentence' })
   useShortcut('r', retry, { ...whileReading, description: 'Try the sentence again' })
   useShortcut('w', startFixing, { ...whileReading, description: 'The transcript is wrong' })
   useShortcut('y', askWhy, {
@@ -375,7 +384,7 @@ export function DictationSession({
           shortcuts={
             typing
               ? { play: TYPING_KEYS.play, back: TYPING_KEYS.back, loop: TYPING_KEYS.loop }
-              : { play: 'space', back: TYPING_KEYS.back, loop: TYPING_KEYS.loop }
+              : { play: 'space', back: 'left', loop: 'l' }
           }
         />
 

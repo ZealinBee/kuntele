@@ -177,12 +177,12 @@ scripts/dev.sh  Runs backend and frontend together
 - On a clip, `c` starts or resumes the listening cycle. In the cycle: the
   player keys above, `f` flags the current sentence as hard, `enter` continues
   to the next step, `1` to `5` rate comprehension at the end.
-- In dictation, while typing: `tab` replays the sentence, `enter` checks,
-  `alt+←` goes back 2 seconds, `alt+l` repeats, `alt+,` `alt+.` change speed,
-  `alt+h` gives the next hint, `alt+↑` `alt+↓` change sentence. `esc` leaves
-  the answer box, after which `tab` moves the focus as usual. On the
-  result: `enter` next, `space` hear it again, `r` try again, `y` asks why,
-  `w` the transcript is wrong.
+- In dictation, while typing: `tab` replays the sentence, `shift+tab` goes
+  back 2 seconds, `enter` checks, `alt+l` repeats, `alt+,` `alt+.` change
+  speed, `alt+h` gives the next hint, `alt+↑` `alt+↓` change sentence. `esc`
+  leaves the answer box, after which `tab` moves the focus as usual. On the
+  result: `enter` next, `space` hear it again, `←` back 2 seconds, `l` repeat,
+  `r` try again, `y` asks why, `w` the transcript is wrong.
 - In the transcript editor: `↑` `↓` select a sentence, `enter` edits its text,
   `shift+←/→` move its start, `alt+←/→` move its end, `s` splits it, `m` merges
   it with the next.

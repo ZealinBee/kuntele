@@ -391,3 +391,8 @@ too long for one listening cycle.
 - **Clicking an audio control no longer takes the cursor out of the answer
   box** (play, back, repeat, speed and hint keep the focus where it was).
 - **Enter checks the answer with or without Shift.**
+- **Shift+Tab goes back two seconds** (it was Option+←). Option+arrows are
+  left alone in the answer box, because there they move the cursor by a word,
+  which is needed when correcting an answer.
+- **While reading a result**, where there is no text box, `←` goes back two
+  seconds and `l` repeats, matching the player.
