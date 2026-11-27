@@ -12,7 +12,7 @@ from app.ai.client import AIError
 from app.api.sentences import get_sentence_or_404
 from app.deps import AIClientDep, CurrentUser, LemmatizerDep, SessionDep
 from app.finnish.normalize import normalize_word
-from app.models import Clip, User, VocabItem
+from app.models import Clip, Sentence, User, VocabItem
 
 router = APIRouter(tags=["vocabulary"])
 
@@ -37,6 +37,15 @@ class WordLookup(BaseModel):
     saved_id: int | None
 
 
+def _words_of(sentence: Sentence) -> list[str]:
+    """The sentence's words in order, as a word index refers to them.
+
+    Normally these are the timestamped words. A sentence without word timings
+    falls back to the words of its text, which have the same positions.
+    """
+    return [word["text"] for word in sentence.words] or sentence.text.split()
+
+
 def _clean_word(surface: str) -> str:
     return surface.strip(".,!?;:…\"'“”‘’«»()[]–—")
 
@@ -52,9 +61,10 @@ def look_up_word(
 ) -> WordLookup:
     """Dictionary form and a short gloss for one word of a sentence."""
     sentence, _clip = get_sentence_or_404(session, user, sentence_id)
-    if not 0 <= word_index < len(sentence.words):
+    words = _words_of(sentence)
+    if not 0 <= word_index < len(words):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Word not found")
-    word = _clean_word(sentence.words[word_index]["text"])
+    word = _clean_word(words[word_index])
 
     lemmas = sorted(lemmatizer.lemmas(normalize_word(word))) if lemmatizer else []
     gloss = note = error = None
@@ -132,9 +142,10 @@ def get_vocab_or_404(session: Session, user: User, item_id: int) -> VocabItem:
 @router.post("/vocab", response_model=VocabRead, status_code=status.HTTP_201_CREATED)
 def save_word(request: VocabCreate, user: CurrentUser, session: SessionDep) -> VocabRead:
     sentence, clip = get_sentence_or_404(session, user, request.sentence_id)
-    if request.word_index >= len(sentence.words):
+    words = _words_of(sentence)
+    if request.word_index >= len(words):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Word not found")
-    surface = _clean_word(sentence.words[request.word_index]["text"])
+    surface = _clean_word(words[request.word_index])
 
     # Saving the same word from the same sentence twice returns the first entry.
     existing = session.exec(

@@ -270,3 +270,29 @@ def test_cache_key_depends_on_everything_that_matters() -> None:
     assert base != cache_key("gloss", "model-a", 2, {"word": "talo"})
     assert base != cache_key("explain", "model-a", 1, {"word": "talo"})
     assert base != cache_key("gloss", "model-a", 1, {"word": "talon"})
+
+
+def test_a_word_from_a_dictation_result_can_be_looked_up_and_saved(
+    client, claude, sentence_id
+) -> None:
+    # The result of a dictation says where each transcript word sits...
+    body = attempt(client, sentence_id, "mä oon menossa tota noin")
+    missing = next(word for word in body["words"] if word["categories"] == ["missing_word"])
+    assert missing["expected"] == "kauppaan,"
+
+    # ...and that position works for looking the word up and saving it.
+    index = missing["reference_index"]
+    looked_up = client.get(f"/api/sentences/{sentence_id}/words/{index}").json()
+    assert looked_up["word"] == "kauppaan"
+    saved = client.post("/api/vocab", json={"sentence_id": sentence_id, "word_index": index})
+    assert saved.json()["surface"] == "kauppaan"
+
+
+def test_lookup_works_for_a_sentence_without_word_timings(
+    client, sentence_id, session: Session
+) -> None:
+    sentence = session.get(Sentence, sentence_id)
+    sentence.words = []
+    session.add(sentence)
+    session.commit()
+    assert client.get(f"/api/sentences/{sentence_id}/words/3").json()["word"] == "kauppaan"

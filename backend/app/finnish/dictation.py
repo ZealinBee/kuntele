@@ -239,7 +239,8 @@ def check_dictation(
     for reference_indexes, answer_indexes in _merge_phrases(pairs, reference, answer):
         expected = [reference[index] for index in reference_indexes]
         actual = [answer[index] for index in answer_indexes]
-        first_index = reference_indexes[0] if reference_indexes else None
+        # Where the (first) word sits in the transcript, for lookups and audio.
+        first_index = reference[reference_indexes[0]].index if reference_indexes else None
 
         if not actual:
             words.append(

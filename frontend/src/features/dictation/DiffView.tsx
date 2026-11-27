@@ -1,6 +1,8 @@
 import { motion } from 'motion/react'
+import type { ReactNode } from 'react'
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { WordPopover } from '@/features/vocabulary/WordPopover'
 import { cn } from '@/lib/utils'
 
 import type { Attempt, ErrorCategory, Segment, WordResult } from './api'
@@ -19,14 +21,49 @@ function MarkedWord({ segments, fallback }: { segments: Segment[]; fallback: str
 }
 
 /**
+ * The transcript's word in the result. Clicking it opens the same popover as
+ * in a transcript: dictionary form, gloss, and "save to vocabulary". An extra
+ * word has no place in the transcript, so there is nothing to look up.
+ */
+function TranscriptWord({
+  word,
+  sentenceId,
+  className,
+  children,
+}: {
+  word: WordResult
+  sentenceId: number | null
+  className?: string
+  children: ReactNode
+}) {
+  if (sentenceId === null || word.reference_index === null || word.expected === null) {
+    return <span className={className}>{children}</span>
+  }
+  return (
+    <WordPopover
+      sentenceId={sentenceId}
+      wordIndex={word.reference_index}
+      className={cn(
+        className,
+        'hover:bg-lake-soft/70 data-[state=open]:bg-lake-soft cursor-pointer rounded-[3px]',
+      )}
+    >
+      {children}
+    </WordPopover>
+  )
+}
+
+/**
  * One aligned position: the transcript's word on top and, where it differs,
  * what I wrote underneath.
  */
-function WordColumn({ word }: { word: WordResult }) {
+function WordColumn({ word, sentenceId }: { word: WordResult; sentenceId: number | null }) {
   if (word.kind === 'correct') {
     return (
       <span className="inline-flex flex-col items-center">
-        <span>{word.expected}</span>
+        <TranscriptWord word={word} sentenceId={sentenceId}>
+          {word.expected}
+        </TranscriptWord>
         <span className="h-6" aria-hidden="true" />
       </span>
     )
@@ -38,9 +75,13 @@ function WordColumn({ word }: { word: WordResult }) {
       <Tooltip>
         <TooltipTrigger asChild>
           <span className="inline-flex cursor-help flex-col items-center" tabIndex={0}>
-            <span className="decoration-lake/60 underline decoration-dotted decoration-2 underline-offset-[5px]">
+            <TranscriptWord
+              word={word}
+              sentenceId={sentenceId}
+              className="decoration-lake/60 underline decoration-dotted decoration-2 underline-offset-[5px]"
+            >
               {word.expected}
-            </span>
+            </TranscriptWord>
             <span className="text-muted-foreground flex h-6 items-center gap-1 text-sm">
               <span className="text-lake" aria-hidden="true">
                 ≈
@@ -63,7 +104,7 @@ function WordColumn({ word }: { word: WordResult }) {
     <Tooltip>
       <TooltipTrigger asChild>
         <span className={cn('inline-flex cursor-help flex-col items-center', info.className)} tabIndex={0}>
-          <span>
+          <TranscriptWord word={word} sentenceId={sentenceId}>
             {word.expected === null ? (
               // An extra word: nothing in the transcript at this spot.
               <span className="text-muted-foreground" aria-hidden="true">
@@ -74,7 +115,7 @@ function WordColumn({ word }: { word: WordResult }) {
             ) : (
               <MarkedWord segments={word.expected_segments} fallback={word.expected} />
             )}
-          </span>
+          </TranscriptWord>
           <span className="text-muted-foreground flex h-6 items-center text-sm">
             <span className="sr-only">{labels}: you wrote </span>
             {word.actual === null ? (
@@ -183,7 +224,7 @@ export function DiffView({ attempt }: DiffViewProps) {
               shown: { opacity: 1, y: 0, transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } },
             }}
           >
-            <WordColumn word={word} />
+            <WordColumn word={word} sentenceId={attempt.sentence_id} />
           </motion.span>
         ))}
       </motion.p>

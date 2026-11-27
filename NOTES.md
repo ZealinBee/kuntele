@@ -412,3 +412,16 @@ too long for one listening cycle.
 - **One sentence on its own** is still available from the player: `r` replays
   the current sentence and `l` repeats it.
 - Inside a cycle on an excerpt, playback still stops at the end of the excerpt.
+
+## Looking words up from a dictation result
+
+- **The transcript words in a dictation result are clickable**, opening the
+  same popover as in a transcript (dictionary form, gloss, save to
+  vocabulary). This includes words that were missed entirely. An extra word
+  has no place in the transcript, so it is not clickable.
+- **A result now records each word's position in the transcript**
+  (`reference_index` counts every space-separated piece, including ones that
+  are only punctuation), which is what the lookup needs. Attempts stored
+  before this change counted only real words; that matters only for sentences
+  containing a bare dash or similar.
+- **Hovering still explains the kind of mistake**; clicking looks the word up.

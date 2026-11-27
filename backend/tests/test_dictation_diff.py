@@ -431,6 +431,18 @@ def test_errors_point_at_their_transcript_word() -> None:
     assert missing.reference_index == 2
 
 
+def test_word_positions_count_punctuation_only_pieces_of_the_transcript() -> None:
+    # The dash is not a word to compare, but it still occupies position 1 in
+    # the transcript, so "tuun" is word 3 there (which is what a lookup needs).
+    result = check_dictation("No – mä tuun kotiin.", "no mä tulen kotiin")
+    assert [(word.expected, word.reference_index) for word in result.words] == [
+        ("No", 0),
+        ("mä", 2),
+        ("tuun", 3),
+        ("kotiin.", 4),
+    ]
+
+
 def test_result_serializes_to_plain_json() -> None:
     import json
 

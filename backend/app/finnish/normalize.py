@@ -36,6 +36,9 @@ class Token:
     surface: str
     # For comparing, e.g. "kauppaan".
     norm: str
+    # Position among the space-separated words of the text, counting ones that
+    # are only punctuation. It lets a result point back at the word in the transcript.
+    index: int = 0
 
 
 def normalize_word(word: str) -> str:
@@ -59,8 +62,9 @@ def normalize_word(word: str) -> str:
 def tokenize(text: str) -> list[Token]:
     """Split text into words, dropping anything that is only punctuation."""
     tokens = []
-    for surface in unicodedata.normalize("NFC", text).translate(_TRANSLATION).split():
+    pieces = unicodedata.normalize("NFC", text).translate(_TRANSLATION).split()
+    for index, surface in enumerate(pieces):
         norm = normalize_word(surface)
         if norm:
-            tokens.append(Token(surface=surface, norm=norm))
+            tokens.append(Token(surface=surface, norm=norm, index=index))
     return tokens
