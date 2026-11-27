@@ -11,6 +11,11 @@ export interface Dashboard {
     /** Consecutive days with any practice. */
     streak_days: number
   }
+  /** All listening ever recorded. */
+  total: {
+    extensive_minutes: number
+    intensive_minutes: number
+  }
   /** Average dictation accuracy per day (days without dictation are absent). */
   accuracy: { date: string; accuracy: number; attempts: number }[]
   /** Error counts per category for each of the last eight weeks. */

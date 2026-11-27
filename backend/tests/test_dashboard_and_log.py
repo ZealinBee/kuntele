@@ -130,6 +130,7 @@ def test_an_empty_dashboard_has_zeros_and_no_ratio(client) -> None:
     assert body["today"] == {
         "due_reviews": 0, "extensive_minutes": 0, "intensive_minutes": 0, "streak_days": 0,
     }  # fmt: skip
+    assert body["total"] == {"extensive_minutes": 0, "intensive_minutes": 0}
     assert body["accuracy"] == []
     assert body["focus"] == []
     assert body["wpm_accuracy"] == []
@@ -151,6 +152,8 @@ def test_today_and_the_extensive_intensive_ratio(client, sentence_ids) -> None:
     assert body["ratio"]["extensive_minutes"] == 90
     assert body["ratio"]["intensive_minutes"] == 5
     assert body["ratio"]["extensive_pct"] == 95
+    # The total counts everything ever logged, including the entry from 20 days ago.
+    assert body["total"] == {"extensive_minutes": 590, "intensive_minutes": 5}
     assert body["listening"][-1] == {
         "date": TODAY.isoformat(), "extensive": 60, "intensive": 5,
     }  # fmt: skip

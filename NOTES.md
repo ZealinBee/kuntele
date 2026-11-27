@@ -396,3 +396,10 @@ too long for one listening cycle.
   which is needed when correcting an answer.
 - **While reading a result**, where there is no text box, `←` goes back two
   seconds and `l` repeats, matching the player.
+
+## Total listening time on the dashboard
+
+- **"Total listened"** sits between "Listened today" and "Streak": everything
+  ever recorded, extensive and intensive, shown in hours and minutes with the
+  split underneath. It is summed in the database over all time, unlike the
+  charts, which look back a fixed number of days.

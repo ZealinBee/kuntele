@@ -8,6 +8,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
+from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from app.models import AttemptError, Clip, DictationAttempt, ListeningLog, ReviewCard
@@ -53,6 +54,20 @@ def minutes_by_day(session: Session, user_id: int, since: date) -> dict[date, Da
         else:
             days[row.logged_on].intensive += row.minutes
     return days
+
+
+def total_minutes(session: Session, user_id: int) -> dict[str, float]:
+    """All listening ever recorded, extensive and intensive."""
+    rows = session.exec(
+        select(ListeningLog.kind, func.sum(ListeningLog.minutes))
+        .where(ListeningLog.user_id == user_id)
+        .group_by(ListeningLog.kind)
+    ).all()
+    sums = {kind: float(minutes or 0) for kind, minutes in rows}
+    return {
+        "extensive_minutes": round(sums.get(ListeningKind.EXTENSIVE, 0.0), 1),
+        "intensive_minutes": round(sums.get(ListeningKind.INTENSIVE, 0.0), 1),
+    }
 
 
 def counted_attempts(session: Session, user_id: int, since: date) -> list[DictationAttempt]:
@@ -181,6 +196,7 @@ def build_dashboard(session: Session, user_id: int, extensive_target_pct: int) -
             "intensive_minutes": round(today_minutes.intensive, 1),
             "streak_days": streak_days(active_days, today),
         },
+        "total": total_minutes(session, user_id),
         "accuracy": accuracy,
         "errors_by_week": errors_by_week,
         "listening": listening,

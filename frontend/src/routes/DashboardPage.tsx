@@ -1,4 +1,4 @@
-import { ArrowRight, Flame, Headphones, Repeat2, Target } from 'lucide-react'
+import { ArrowRight, Clock, Flame, Headphones, Repeat2, Target } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
@@ -144,10 +144,50 @@ function StatTile({
   )
 }
 
-function TodayRow({ today }: { today: Dashboard['today'] }) {
+/** 45 -> "45 min", 200 -> "3 h 20 min" */
+function formatMinutes(totalMinutes: number): string {
+  const minutes = Math.round(totalMinutes)
+  if (minutes < 60) return `${minutes} min`
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+}
+
+/** All listening ever recorded, in hours and minutes once it passes an hour. */
+function TotalTile({ total }: { total: Dashboard['total'] }) {
+  const minutes = Math.round(total.extensive_minutes + total.intensive_minutes)
+  const hours = Math.floor(minutes / 60)
+  return (
+    <Link
+      to="/listening"
+      className="bg-card shadow-soft hover:border-birch block rounded-2xl border p-6 transition-colors"
+    >
+      <p className="eyebrow flex items-center gap-2">
+        <Clock className="text-lake size-3.5" strokeWidth={2} />
+        Total listened
+      </p>
+      <p className="mt-3 flex items-baseline gap-2">
+        {hours > 0 && (
+          <>
+            <span className="numeral text-5xl">{hours}</span>
+            <span className="text-muted-foreground text-sm">h</span>
+          </>
+        )}
+        <span className="numeral text-5xl">{minutes % 60}</span>
+        <span className="text-muted-foreground text-sm">
+          {hours > 0 ? 'min' : minutes === 1 ? 'minute' : 'minutes'}
+        </span>
+      </p>
+      <p className="text-muted-foreground mt-2 text-xs">
+        {formatMinutes(total.extensive_minutes)} extensive ·{' '}
+        {formatMinutes(total.intensive_minutes)} intensive
+      </p>
+    </Link>
+  )
+}
+
+function TodayRow({ today, total }: { today: Dashboard['today']; total: Dashboard['total'] }) {
   const minutes = Math.round(today.extensive_minutes + today.intensive_minutes)
   return (
-    <div className="grid gap-5 sm:grid-cols-3">
+    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
       <StatTile
         icon={Repeat2}
         label="Reviews due"
@@ -162,6 +202,7 @@ function TodayRow({ today }: { today: Dashboard['today'] }) {
         unit={minutes === 1 ? 'minute' : 'minutes'}
         to="/listening"
       />
+      <TotalTile total={total} />
       <StatTile
         icon={Flame}
         label="Streak"
@@ -244,8 +285,8 @@ function Statistics() {
   if (dashboard.isPending) {
     return (
       <>
-        <div className="grid gap-5 sm:grid-cols-3">
-          {[0, 1, 2].map((index) => (
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((index) => (
             <Skeleton key={index} className="h-32 rounded-2xl" />
           ))}
         </div>
@@ -273,7 +314,7 @@ function Statistics() {
 
   return (
     <>
-      <TodayRow today={data.today} />
+      <TodayRow today={data.today} total={data.total} />
       {brandNew && <GettingStarted />}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

@@ -65,8 +65,16 @@ class FocusItem(BaseModel):
     count: int
 
 
+class Total(BaseModel):
+    """All listening ever recorded."""
+
+    extensive_minutes: float
+    intensive_minutes: float
+
+
 class Dashboard(BaseModel):
     today: Today
+    total: Total
     accuracy: list[AccuracyPoint]
     errors_by_week: list[ErrorWeek]
     listening: list[ListeningDay]
