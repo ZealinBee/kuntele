@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils'
 
 import { KaraokeText } from './KaraokeText'
 
+const LEAD_IN_SECONDS = 0.05
+
 interface TranscriptViewProps {
   sentences: Sentence[]
   /** Sentences marked as hard (listening cycle). */
@@ -19,14 +21,24 @@ interface TranscriptViewProps {
 
 /**
  * The transcript for reading along: the sentence being played is highlighted
- * and its words light up as they are spoken. Click a sentence's time to hear
- * just that sentence; click a word to look it up.
+ * and its words light up as they are spoken. Click a sentence's time to play
+ * from that sentence onwards; click a word to look it up. (To hear one
+ * sentence on its own, use "replay" or "repeat" in the player.)
  */
 export function TranscriptView({ sentences, flaggedIds, onToggleFlag }: TranscriptViewProps) {
   const player = usePlayer()
   const activeIndex = usePlayerState((state) => sentenceIndexAt(sentences, state.time))
   const playing = usePlayerState((state) => state.playing)
   const rows = useRef<(HTMLLIElement | null)[]>([])
+
+  /** Start playing at a sentence and carry on through the ones after it. */
+  const playFrom = (sentence: Sentence) => {
+    // Forget any single-sentence playback, or it would stop at that sentence's end.
+    player.clearRange()
+    // Begin a touch early so the first syllable is not clipped.
+    player.seek(Math.max(sentence.start_s - LEAD_IN_SECONDS, 0))
+    player.play()
+  }
 
   // Keep the sentence being played in view.
   useEffect(() => {
@@ -56,8 +68,8 @@ export function TranscriptView({ sentences, flaggedIds, onToggleFlag }: Transcri
           >
             <button
               type="button"
-              aria-label={`Play the sentence at ${formatDuration(sentence.start_s)}`}
-              onClick={() => player.playRange(sentence.start_s, sentence.end_s)}
+              aria-label={`Play from the sentence at ${formatDuration(sentence.start_s)}`}
+              onClick={() => playFrom(sentence)}
               className={cn(
                 'relative rounded text-left text-xs tabular-nums',
                 active ? 'text-lake font-medium' : 'text-muted-foreground hover:text-foreground',

@@ -403,3 +403,12 @@ too long for one listening cycle.
   ever recorded, extensive and intensive, shown in hours and minutes with the
   split underneath. It is summed in the database over all time, unlike the
   charts, which look back a fixed number of days.
+
+## Playing from a sentence in the transcript
+
+- **Clicking a sentence's time plays from that sentence onwards** and keeps
+  going (it used to play that one sentence and stop). Reading along is the
+  point of the transcript, so stopping after every sentence got in the way.
+- **One sentence on its own** is still available from the player: `r` replays
+  the current sentence and `l` repeats it.
+- Inside a cycle on an excerpt, playback still stops at the end of the excerpt.
